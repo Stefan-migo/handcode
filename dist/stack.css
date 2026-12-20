@@ -32,3 +32,18 @@
   .stack-controls output{margin-left:3px}
 }
 @media(max-height:520px){.stacked .project-grid{height:55svh}.stacked .stack-track{--dock:88px}.stacked .project-info{padding:8px}.stacked .project-art>span{font-size:32px}}
+
+/* Project cards carry each project's own hero capture. */
+.projects .project-cover{background:#101412}
+.projects .project-cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.projects .project:hover .project-cover img{transform:scale(1.04)}
+.stack-controls .project-art{overflow:hidden}
+
+/* Fullscreen takeover shared with the project story entrance. */
+.hc-takeover{position:fixed;z-index:90;overflow:hidden;pointer-events:none;background:#101412}
+.hc-takeover img{display:block;width:100%;height:100%;object-fit:cover}
+html.hc-leaving header,html.hc-leaving main,html.hc-leaving .site-footer,html.hc-leaving .visual{opacity:0;transition:opacity .22s ease}
+@media(prefers-reduced-motion:reduce){
+  .projects .project-cover img,.projects .project:hover .project-cover img{transition:none;transform:none}
+  html.hc-leaving header,html.hc-leaving main,html.hc-leaving .site-footer,html.hc-leaving .visual{transition:none}
+}

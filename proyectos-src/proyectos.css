@@ -1,0 +1,11 @@
+/* Project story pages: fixed template, scroll-driven progress and no manual chapter navigation. */
+#timeline,#prev,#next{display:none!important}
+footer{min-height:30px}
+#scrub{left:0}
+#pause{right:0}
+
+/* Fullscreen image takeover shared by the landing exit and the story entrance. */
+.hc-takeover{position:fixed;inset:0;z-index:90;overflow:hidden;pointer-events:none;background:#101412}
+.hc-takeover img{display:block;width:100%;height:100%;object-fit:cover}
+html.hc-entering{background:#101412}
+html.hc-entering body>*:not(.hc-takeover){opacity:0}
