@@ -1,0 +1,9 @@
+/* Site integration: language switch in the fixed header and legacy anchor aliases. */
+.header-end{display:flex;align-items:center;gap:20px}
+.languages{display:flex;align-items:center;gap:5px;font-size:11px;letter-spacing:.08em}
+.languages button{background:none;border:0;padding:4px 0;font-size:11px;letter-spacing:.08em;color:#f0ede299}
+.languages button[aria-pressed=true]{color:#a6dab5}
+.languages span{color:#f0ede266}
+.anchor-alias{display:block;height:0;overflow:hidden}
+.site-footer .how-we-work{font-size:11px;color:#f0ede2b3}
+@media(max-width:700px){.header-end{gap:14px}.languages{gap:4px}}

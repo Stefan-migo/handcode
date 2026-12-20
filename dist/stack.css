@@ -1,0 +1,34 @@
+.page-section.projects{display:block;padding-bottom:4vh}
+.projects .section-heading{margin-bottom:0}
+.projects .project-grid{display:block}
+.projects .project{display:block;animation:none;translate:none;transform:none}
+.projects .project-art{border-radius:clamp(14px,2vw,32px);overflow:hidden}
+.projects .project:hover .project-art{transform:none}
+.projects .training-art{background:radial-gradient(ellipse at 50% 30%,#5d7d63,#193f32 65%)}
+.stack-stage{width:min(80vw,126svh,1360px);margin:auto;padding-top:6vh}
+.stack-controls{display:none}
+.projects .project-note{text-align:center;margin:0}
+.stacked .stack-track{--dock:max(94px,17svh);height:calc(100svh - var(--dock) + var(--steps)*78svh)}
+.stacked .stack-stage{position:sticky;top:var(--dock);height:calc(100svh - var(--dock));display:grid;align-content:start;gap:3svh;padding-top:0}
+.stacked .project-grid{position:relative;height:min(39vw,58svh);perspective:1600px;perspective-origin:50% 0;isolation:isolate}
+.stacked .project{display:block;position:absolute;inset:7svh 0 0;transform-origin:50% 50%;will-change:transform,opacity;margin:0;overflow:hidden;border:1px solid #ffffff52;border-radius:clamp(14px,2vw,32px);background:#101412;box-shadow:0 2px 0 #6c8178,0 5px 0 #11271f,0 18px 38px #030b0866}
+.stacked .project-art{height:100%;width:100%;aspect-ratio:auto;border-radius:0}
+.stacked .project-art>b{display:none}
+.stacked .project-info{position:absolute;inset:auto 0 0;padding:5% 5% 3%;background:linear-gradient(transparent,#08150ff5);color:#fff}
+.stacked .project-info span{color:#fff}
+.stacked .stack-controls{display:flex;align-items:center;justify-content:center;gap:8px}
+.stack-controls button{width:clamp(55px,5vw,80px);padding:0 0 6px;background:none;border:0;border-bottom:2px solid #ffffff38;opacity:.55;transition:opacity .2s,border-color .2s}
+.stack-controls button[aria-pressed=true],.stack-controls button:hover{opacity:1;border-color:#f0ede2}
+.stack-controls .project-art{height:36px;border-radius:7px}
+.stack-controls .project-art>span{font-size:10px}
+.stack-controls .rings{box-shadow:none}
+.stack-controls output{margin-left:12px;font:12px monospace}
+@media(max-width:700px){
+  .stack-stage{width:100%}
+  .stacked .project-grid{height:48svh}
+  .stacked .stack-track{--dock:max(114px,17svh)}
+  .stacked .project-info{padding:45px 14px 16px}
+  .stacked .project-info h3{font-size:16px}
+  .stack-controls output{margin-left:3px}
+}
+@media(max-height:520px){.stacked .project-grid{height:55svh}.stacked .stack-track{--dock:88px}.stacked .project-info{padding:8px}.stacked .project-art>span{font-size:32px}}
