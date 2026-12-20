@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-story.mjs && node scripts/build-landing.mjs",
-    "test": "node scripts/check-landing.mjs"
+    "build": "node scripts/build-story.mjs && node scripts/build-landing.mjs && node scripts/build-proyectos.mjs",
+    "test": "node scripts/check-landing.mjs && node scripts/check-proyectos.mjs"
   },
   "dependencies": {"@remotion/player": "4.0.540", "remotion": "4.0.540", "react": "19.2.0", "react-dom": "19.2.0"},
   "devDependencies": {"esbuild": "0.28.1"}

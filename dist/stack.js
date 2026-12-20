@@ -15,6 +15,51 @@
   const range=()=>track.offsetHeight-stage.offsetHeight;
   const digits=n=>String(n).padStart(2,'0');
   const chapter=section.closest('.chapter');
+  const STORE='hc-proyecto-transition';
+  let leaving=false;
+  function leave(card,event){
+    if(leaving||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const href=card.getAttribute('href');
+    const art=card.querySelector('.project-art');
+    const cover=art&&art.querySelector('img');
+    if(!href||!art||!cover)return;
+    if(reduce.matches||typeof art.animate!=='function')return;
+    event.preventDefault();
+    leaving=true;
+    const rect=art.getBoundingClientRect(),radius=getComputedStyle(art).borderRadius;
+    try{sessionStorage.setItem(STORE,JSON.stringify({href,image:cover.currentSrc||cover.src}))}catch{}
+    const takeover=document.createElement('div');
+    takeover.className='hc-takeover';
+    takeover.setAttribute('aria-hidden','true');
+    takeover.style.left=rect.left+'px';
+    takeover.style.top=rect.top+'px';
+    takeover.style.width=rect.width+'px';
+    takeover.style.height=rect.height+'px';
+    takeover.style.borderRadius=radius;
+    takeover.style.willChange='left,top,width,height,border-radius';
+    const image=document.createElement('img');
+    image.src=cover.currentSrc||cover.src;
+    image.alt='';
+    takeover.append(image);
+    document.body.append(takeover);
+    document.documentElement.classList.add('hc-leaving');
+    const animation=takeover.animate([
+      {left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',borderRadius:radius},
+      {left:'0px',top:'0px',width:innerWidth+'px',height:innerHeight+'px',borderRadius:'0px'}
+    ],{duration:620,easing:'cubic-bezier(.76,0,.24,1)',fill:'forwards'});
+    let moved=false;
+    const go=()=>{if(moved)return;moved=true;location.href=href};
+    animation.finished.then(go,go);
+    setTimeout(go,850);
+  }
+  cards.forEach(card=>card.addEventListener('click',event=>leave(card,event)));
+  addEventListener('pageshow',event=>{
+    if(!event.persisted)return;
+    leaving=false;
+    document.documentElement.classList.remove('hc-leaving');
+    document.querySelectorAll('.hc-takeover').forEach(node=>node.remove());
+    paint();
+  });
   const dock=()=>parseFloat(getComputedStyle(stage).top);
   // Use the anchor position so the entry transform cannot change the active card.
   const start=()=>chapter.getBoundingClientRect().top+track.offsetTop-dock();

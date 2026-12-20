@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pájaro Maca · HandCode</title>
+<meta name="description" content="Pájaro Maca: tatuaje, artes escénicas y obra visual en una historia de scroll.">
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../estudio.css">
+<link rel="stylesheet" href="../proyectos.css">
+<script>try{if(sessionStorage.getItem('hc-proyecto-transition')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('hc-entering')}catch(e){}try{history.replaceState(null,'','#pliego')}catch(e){location.hash='#pliego'}</script>
+</head>
+<body data-case="pajaro" data-mode="1">
+<main>
+<div id="atmosfera"></div><div id="sol"></div><div id="grano"></div>
+<header><a class="brand" href="../../index.html#proyectos" title="Volver a proyectos"><img src="../mark.svg" alt="">HandCode</a><span id="cliente">Pájaro Maca</span></header>
+<div id="poster" aria-hidden="true"></div><div id="stage"><canvas></canvas><div id="flat"></div></div>
+<section aria-live="polite"></section>
+<div id="cut" aria-hidden="true"><strong></strong></div>
+<footer><button id="prev" aria-label="Capítulo anterior" hidden>←</button><div id="timeline" hidden></div><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Progreso de la historia"><button id="next" aria-label="Capítulo siguiente" hidden>→</button><button id="pause">Pausar</button></footer>
+</main>
+<script src="../proyectos-transicion.js"></script>
+<script src="proyecto.js"></script><script src="texturas.js"></script><script src="motor.js"></script>
+</body>
+</html>
