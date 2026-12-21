@@ -11,6 +11,8 @@
     : {matches:false,addEventListener(){}};
   const pause=document.querySelector?document.querySelector('#pause'):null;
   const scrub=document.querySelector?document.querySelector('#scrub'):null;
+  const rootEl=document.documentElement;
+  let touchAction='';
   const enabled=()=>!(reduce&&reduce.matches)
     &&(!pause||String(pause.textContent||'').trim()!=='Animar');
 
@@ -33,6 +35,15 @@
     if(chapters().length<2)return false;
     const style=document.body&&document.body.style;
     return !!(style&&String(style.height||'').trim()!=='');
+  }
+  function syncTouchAction(){
+    if(!rootEl||!rootEl.style)return;
+    const active=enabled();
+    const free=active&&ready()&&window.scrollY>geometry().tailStart+2;
+    const next=!active?'':(free?'pan-y':'none');
+    if(touchAction===next)return;
+    touchAction=next;
+    rootEl.style.touchAction=next;
   }
   function nearestIndex(g,y){
     if(!g.anchors.length)return 0;
@@ -77,6 +88,7 @@
   function scrollInstant(y){
     try{window.scrollTo({top:y,left:0,behavior:'instant'});}
     catch(e){window.scrollTo(0,y);}
+    syncTouchAction();
   }
   function clearSettleTimer(){
     if(settleTimer!==null){
@@ -173,6 +185,7 @@
 
   function onTouchStart(e){
     if(!enabled()||!ready()){touch=null;return;}
+    syncTouchAction();
     const target=e.target;
     if(target&&(target===scrub||(typeof target.closest==='function'&&target.closest('#scrub')))){
       touch=null;
@@ -181,7 +194,9 @@
     if(!e.touches||e.touches.length!==1){touch=null;return;}
     const g=geometry();
     const point=e.touches[0];
-    touch={x:point.clientX,y:point.clientY,dir:0,free:window.scrollY>g.tailStart+2};
+    const y=window.scrollY;
+    if(y>g.tailStart+2){touch=null;return;}
+    touch={x:point.clientX,y:point.clientY,dir:0,startScroll:y,manualTail:false};
   }
   function onTouchMove(e){
     if(!enabled()||!ready()){touch=null;return;}
@@ -195,16 +210,23 @@
       if(vertical)prevent(e);
       return;
     }
-    if(touch.free){touch.dir=0;return;}
     const g=geometry();
-    const y=window.scrollY;
-    if(y>g.tailStart+2){touch.dir=0;return;}
-    if(y>=g.tailStart-2){
-      if(vertical){
-        const dir=dy>0?1:-1;
-        if(dir<0){prevent(e);touch.dir=-1;}
-        else touch.dir=0;
+    // Dragging down from the last chapter rest pans into the native tail one to one.
+    if(touch.manualTail){
+      if(dy>0){prevent(e);scrollInstant(clamp(touch.startScroll+dy,0,g.maxScroll));}
+      return;
+    }
+    if(touch.startScroll>=g.tailStart-2){
+      if(!vertical)return;
+      if(dy>0){
+        touch.manualTail=true;
+        touch.dir=0;
+        prevent(e);
+        scrollInstant(clamp(touch.startScroll+dy,0,g.maxScroll));
+        return;
       }
+      prevent(e);
+      touch.dir=-1;
       return;
     }
     if(vertical||touch.dir){
@@ -217,7 +239,8 @@
     if(!touch)return;
     const t=touch;
     touch=null;
-    if(animating||!t.dir||t.free)return;
+    if(animating||t.manualTail)return;
+    if(!t.dir)return;
     const g=geometry();
     const y=window.scrollY;
     if(y>g.tailStart+2)return;
@@ -281,6 +304,7 @@
   }
 
   function onScroll(){
+    syncTouchAction();
     if(!enabled()||!ready()||animating)return;
     clearSettleTimer();
     if(typeof window.setTimeout!=='function'){
@@ -317,6 +341,7 @@
       snapInstant();
     }
     wasEnabled=now;
+    syncTouchAction();
   }
 
   function onResize(){
@@ -346,6 +371,7 @@
     stopTween();
     touch=null;
     clearSettleTimer();
+    syncTouchAction();
   }
 
   function state(){
@@ -386,4 +412,5 @@
     if(typeof reduce.addEventListener==='function')reduce.addEventListener('change',syncEnabled);
     else if(typeof reduce.addListener==='function')reduce.addListener(syncEnabled);
   }
+  syncTouchAction();
 })();

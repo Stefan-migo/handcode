@@ -18,6 +18,8 @@
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : {matches:false,addEventListener(){}};
   const pause=document.querySelector('#pause');
+  const rootEl=document.documentElement;
+  let touchAction='';
   const enabled=()=>!reduce.matches&&(!pause||pause.getAttribute('aria-pressed')!=='true');
 
   const journey=document.querySelector('.journey');
@@ -57,6 +59,14 @@
   const inStackZone=y=>stackFreeExists()&&y>=anchors.projects-2&&y<=stackEnd+2;
   const isFreeZone=y=>(stackFreeExists()&&y>=anchors.projects&&y<=stackEnd)
     ||(anchors.contact!==undefined&&y>=anchors.contact-2);
+  function syncTouchAction(){
+    if(!rootEl||!rootEl.style)return;
+    const active=enabled();
+    const next=!active?'':(isFreeZone(window.scrollY)?'pan-y':'none');
+    if(touchAction===next)return;
+    touchAction=next;
+    rootEl.style.touchAction=next;
+  }
 
   function recomputeAnchors(){
     const H=window.innerHeight;
@@ -155,6 +165,7 @@
     y=clamp(y,0,maxScroll());
     scrollInstant(y);
     setScene(sceneKey||sceneKeyAt(y));
+    syncTouchAction();
   }
   function clearSettleTimer(){
     if(settleTimer!==null){
@@ -186,6 +197,7 @@
       stopTween();
       scrollInstant(targetY);
       setScene(sceneKey);
+      syncTouchAction();
       return;
     }
     stopTween();
@@ -208,6 +220,7 @@
       tweenKey=null;
       gateAt=clock()+180;
       setScene(sceneKey);
+      syncTouchAction();
       return;
     }
     function frame(now){
@@ -220,6 +233,7 @@
         tweenKey=null;
         gateAt=clock()+180;
         setScene(sceneKey);
+        syncTouchAction();
         rafId=null;
         return;
       }
@@ -274,6 +288,7 @@
 
   function onTouchStart(e){
     if(!enabled()||!e.touches||e.touches.length!==1){touch=null;return;}
+    syncTouchAction();
     const p=e.touches[0];
     touch={x:p.clientX,y:p.clientY,free:isFreeZone(window.scrollY),leave:null,dir:0};
   }
@@ -516,12 +531,14 @@
     lastWidth=window.innerWidth;
     lastHeight=window.innerHeight;
     recomputeAnchors();
-    if(!enabled())return;
+    if(!enabled()){syncTouchAction();return;}
     if(wasAnimating&&rememberedKey){
       jumpTo(posOf(rememberedKey),rememberedKey);
+      syncTouchAction();
       return;
     }
     if(captured)restoreLocation(captured);
+    syncTouchAction();
   }
   function onResize(){
     const w=window.innerWidth,h=window.innerHeight;
@@ -539,6 +556,7 @@
       snapInstant();
     }
     wasEnabled=now;
+    syncTouchAction();
   }
 
   function settle(){
@@ -548,6 +566,7 @@
     if(n)goToPosition(n.targetY,n.targetKey,{settle:true});
   }
   function onScroll(){
+    syncTouchAction();
     if(!enabled()||animating)return;
     clearSettleTimer();
     if(typeof window.setTimeout!=='function'){
@@ -562,6 +581,7 @@
   if(document.body&&document.body.dataset)document.body.dataset.scene=currentKey;
   window.hcScenes={focus,state};
   normalizeInitial();
+  syncTouchAction();
 
   window.addEventListener('wheel',onWheel,{passive:false});
   window.addEventListener('touchstart',onTouchStart,{passive:true});
