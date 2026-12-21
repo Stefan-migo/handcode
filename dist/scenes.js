@@ -270,42 +270,34 @@
     if(stop)goTo(stop.key);
   }
 
+  function edgeAt(y){
+    if(inStackZone(y))return y<=anchors.projects+2?'studio':y>=stackEnd-2?'contact':null;
+    return anchors.contact!==undefined&&y>=anchors.contact-2&&y<=anchors.contact+2?(stackFreeExists()?'stackEnd':'projects'):null;
+  }
   function onTouchStart(e){
-    if(!enabled()||!e.touches||e.touches.length!==1){
-      touch=null;
-      return;
-    }
-    const p=e.touches[0];
-    touch={x:p.clientX,y:p.clientY,free:isFreeZone(window.scrollY),leave:null,dir:0};
+    if(!enabled()||!e.touches||e.touches.length!==1){touch=null;return;}
+    const p=e.touches[0],y=window.scrollY;
+    touch={x:p.clientX,y:p.clientY,free:isFreeZone(y),edge:edgeAt(y),leave:null,dir:0};
   }
   function onTouchMove(e){
     if(!enabled()||!touch||!e.touches||e.touches.length!==1)return;
-    const p=e.touches[0];
-    const dy=touch.y-p.clientY;
-    const dx=touch.x-p.clientX;
-    if(animating){
-      prevent(e);
-      return;
-    }
-    const y=window.scrollY;
+    const p=e.touches[0],dy=touch.y-p.clientY,dx=touch.x-p.clientX;
+    // Classify travel before canceling: taps and small drift must keep their click.
+    const vertical=Math.abs(dy)>24&&Math.abs(dy)>=Math.abs(dx);
     if(touch.free){
-      if(inStackZone(y)){
-        if(y<=anchors.projects+2&&dy<-8&&Math.abs(dy)>Math.abs(dx)){
-          prevent(e);
-          touch.leave='studio';
-        }else if(y>=stackEnd-2&&dy>8&&Math.abs(dy)>Math.abs(dx)){
-          prevent(e);
-          touch.leave='contact';
-        }
-      }else if(anchors.contact!==undefined&&y>=anchors.contact-2&&y<=anchors.contact+2&&dy<-8&&Math.abs(dy)>Math.abs(dx)){
+      if(touch.leave===null&&touch.edge!==null&&vertical&&(
+        (touch.edge==='studio'&&dy<-24)||(touch.edge==='contact'&&dy>24)||
+        ((touch.edge==='stackEnd'||touch.edge==='projects')&&dy<-24))){
         prevent(e);
-        touch.leave=stackFreeExists()?'stackEnd':'projects';
+        touch.leave=touch.edge;
       }
+      if(touch.leave!==null)prevent(e);
       return;
     }
-    prevent(e);
-    if(Math.abs(dy)>24){
-      touch.dir=Math.abs(dy)>=Math.abs(dx)?(dy>0?1:-1):0;
+    if(animating){if(vertical)prevent(e);return;}
+    if(vertical||touch.dir){
+      prevent(e);
+      touch.dir=vertical?(dy>0?1:-1):0;
     }
   }
   function onTouchEnd(){

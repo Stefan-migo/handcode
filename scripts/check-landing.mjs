@@ -467,6 +467,25 @@ const element = () => ({
   assert.equal(api.state().scene, 'studio');
   assert.equal(document.body.dataset.scene, 'studio');
   assert(dispatched.document.some((e) => e.type === 'hc-scene-change' && e.detail.scene === 'studio'));
+
+  // Touch taps keep their click (no preventDefault); a vertical swipe changes scene.
+  scrollY = 960;
+  now = 20000;
+  fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 500}]}));
+  let tm = event({touches: [{clientX: 102, clientY: 505}]});
+  fire(windowEvents, 'touchmove', tm);
+  assert.equal(tm.defaultPrevented, false, 'Touch tap drift is not canceled');
+  fire(windowEvents, 'touchend', event());
+  assert.equal(api.state().animating, false, 'Touch tap starts no tween');
+  fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 520}]}));
+  tm = event({touches: [{clientX: 100, clientY: 440}]});
+  fire(windowEvents, 'touchmove', tm);
+  assert.equal(tm.defaultPrevented, true, 'Vertical touch swipe is controlled');
+  fire(windowEvents, 'touchend', event());
+  assert.equal(api.state().animating, true, 'Touch swipe starts tween');
+  now = 22000;
+  flushRaf(now);
+  assert.equal(win.scrollY, 2624, 'Touch swipe lands on services');
 }
 
 console.log('PASS: anchors + legacy anchors, asset order, i18n ES/EN, progress 0/50/100%, brief, copy and download, scene transitions');
