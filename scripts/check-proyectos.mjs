@@ -47,7 +47,7 @@ const css = await read('proyectos/proyectos.css');
 assert(/#timeline,#prev,#next\{display:none!important\}/.test(css), 'Manual chapter navigation hidden');
 assert(!/footer\{[^}]*display:none/.test(css), 'Footer stays visible for the progress scale and pause');
 assert(/\.hc-takeover\{/.test(css), 'Story takeover styles present');
-for (const asset of ['proyectos/estudio.css', 'proyectos/motor.js', 'proyectos/mark.svg', 'proyectos/proyectos.css', 'proyectos/proyectos-transicion.js']) await exists(asset);
+for (const asset of ['proyectos/estudio.css', 'proyectos/motor.js', 'proyectos/mark.svg', 'proyectos/proyectos.css', 'proyectos/proyectos-transicion.js', 'proyectos/escenas.js']) await exists(asset);
 
 const validKeys = new Set(['firma', 'sello', 'duo', 'fotos', 'laptop', 'abanico', 'adaptable', 'movil', 'trio', 'libro', 'cine']);
 for (const item of cases) {
@@ -59,6 +59,8 @@ for (const item of cases) {
   assert(html.includes('src="../proyectos-transicion.js"'), `${item.slug}: transition script`);
   assert(html.indexOf('proyecto.js') < html.indexOf('texturas.js') && html.indexOf('texturas.js') < html.indexOf('src="' + item.motor + '"'), `${item.slug}: engine scripts in order`);
   assert(html.includes(`src="${item.motor}"`), `${item.slug}: loads its engine (${item.motor})`);
+  assert(html.includes('src="../escenas.js"'), `${item.slug}: loads the shared scene controller`);
+  assert(html.indexOf('src="../escenas.js"') > html.indexOf('src="' + item.motor + '"'), `${item.slug}: scene controller loads after the engine`);
   assert(!html.includes('<nav'), `${item.slug}: template selector removed`);
   assert(html.includes('href="../../index.html#proyectos"'), `${item.slug}: brand returns to the landing projects`);
   for (const id of ['id="prev"', 'id="next"', 'id="timeline"', 'id="scrub"', 'id="pause"']) assert(html.includes(id), `${item.slug}: keeps ${id} for the engine`);
@@ -105,6 +107,404 @@ for (const item of cases) {
     assert(textures.includes('window.simbolo="<svg'), `${item.slug}: symbol SVG embedded`);
     await exists(`${dir}/simbolo.svg`);
   }
+}
+
+// --- Scene transitions on the three project stories ------------------------
+const escenasJs = await read('proyectos/escenas.js');
+const createSceneHarness = () => {
+  let scrollY = 0;
+  let now = 0;
+  let reduceMatches = false;
+  let mutationCallback = null;
+  let nextRaf = 1;
+  let nextTimer = 1;
+  const rafQueue = [];
+  const timers = [];
+  const reducedListeners = [];
+  const windowEvents = {};
+  const documentEvents = {};
+  const pauseEvents = {};
+  const addListener = (bag) => (type, fn, opts) => {
+    (bag[type] ??= []).push({fn, opts});
+  };
+  const pause = {
+    textContent: 'Pausar',
+    addEventListener: addListener(pauseEvents),
+  };
+  const win = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    proyecto: {capitulos: [[], [], [], [], []]},
+    performance: {now: () => now},
+    matchMedia: () => ({
+      get matches() { return reduceMatches; },
+      addEventListener(type, fn) {
+        if (type === 'change') reducedListeners.push(fn);
+      },
+    }),
+    requestAnimationFrame(fn) {
+      const id = nextRaf++;
+      rafQueue.push({id, fn});
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      for (let i = rafQueue.length - 1; i >= 0; i--) {
+        if (rafQueue[i].id === id) rafQueue.splice(i, 1);
+      }
+    },
+    setTimeout(fn) {
+      const id = nextTimer++;
+      timers.push({id, fn, cleared: false});
+      return id;
+    },
+    clearTimeout(id) {
+      const timer = timers.find((item) => item.id === id);
+      if (timer) timer.cleared = true;
+    },
+    scrollTo(a, b) {
+      if (typeof a === 'object' && a !== null) scrollY = a.top;
+      else scrollY = b;
+    },
+    MutationObserver: class {
+      constructor(fn) { mutationCallback = fn; }
+      observe() {}
+    },
+    addEventListener: addListener(windowEvents),
+  };
+  Object.defineProperty(win, 'scrollY', {
+    get: () => scrollY,
+    set: (value) => { scrollY = value; },
+  });
+  const document = {
+    documentElement: {scrollHeight: 6549.76 + 800},
+    body: {style: {height: '7349.76px'}},
+    querySelector(selector) {
+      return selector === '#pause' ? pause : null;
+    },
+    addEventListener: addListener(documentEvents),
+  };
+  const context = {window: win, document};
+  vm.createContext(context);
+  vm.runInContext(escenasJs, context);
+  const api = win.hcEscenas;
+  const event = (init = {}) => ({
+    defaultPrevented: false,
+    propagationStopped: false,
+    cancelable: true,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    repeat: false,
+    ...init,
+    preventDefault() {
+      if (this.cancelable !== false) this.defaultPrevented = true;
+    },
+    stopPropagation() { this.propagationStopped = true; },
+  });
+  const fire = (bag, type, ev) => {
+    for (const entry of bag[type] ?? []) entry.fn(ev);
+  };
+  const flushRaf = (timestamp) => {
+    const batch = rafQueue.splice(0);
+    for (const item of batch) item.fn(timestamp);
+  };
+  const flushTimers = () => {
+    for (const timer of timers) {
+      if (!timer.cleared) {
+        timer.cleared = true;
+        timer.fn();
+      }
+    }
+  };
+  return {
+    win, document, pause, pauseEvents, windowEvents, documentEvents, api, event, fire, flushRaf, flushTimers,
+    getNow: () => now,
+    setNow: (value) => { now = value; },
+    setScrollY: (value) => { scrollY = value; },
+    rafLength: () => rafQueue.length,
+    triggerMutation: () => { if (mutationCallback) mutationCallback(); },
+    setReduce: (value) => {
+      reduceMatches = value;
+      for (const fn of reducedListeners) fn();
+    },
+  };
+};
+
+const storyRest = (height) => {
+  const dist = height * 1.72;
+  return {dist, list: [0, dist * 1.41, dist * 2.41, dist * 3.41, dist * 4.41]};
+};
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {dist, list: rest} = storyRest(800);
+  let state = api.state();
+  assert.equal(state.enabled, true, 'Scene controller enabled initially');
+  assert.equal(state.animating, false, 'Scene controller starts idle');
+  assert.equal(state.ready, true, 'Scene controller ready when engine sized the body');
+  assert.equal(state.chapter, 0, 'Scene controller starts at chapter 0');
+  assert.equal(state.anchors.length, 5, 'Five chapter anchors');
+  state.anchors.forEach((value, i) => assert.ok(Math.abs(value - rest[i]) < 1e-9, `Anchor ${i} uses live geometry`));
+  const rounded = [0, 1940.16, 3316.16, 4692.16, 6068.16];
+  state.anchors.forEach((value, i) => assert.ok(Math.abs(value - rounded[i]) < 1e-6, `Anchor ${i} matches chapter rest`));
+  assert.ok(Math.abs(state.tailStart - rest[4]) < 1e-9 && Math.abs(state.tailStart - 6068.16) < 1e-6, 'Tail starts at the last chapter rest');
+  assert.ok(Math.abs(state.maxScroll - dist * 4.76) < 1e-9 && Math.abs(state.maxScroll - 6549.76) < 1e-6, 'Max scroll matches full story span');
+
+  // Wheel starts a full eased chapter tween and ignores input while animating.
+  let ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Wheel at chapter 0 prevents native scroll');
+  assert.equal(api.state().animating, true, 'Wheel starts a chapter tween');
+  const dur1 = Math.min(6800, Math.max(3200, rest[1] * 3.4));
+  h.setNow(dur1 * 0.1);
+  h.flushRaf(h.getNow());
+  assert.ok(h.win.scrollY > 30, 'Chapter tween is visibly moving at 10% of its duration');
+  h.setNow(dur1 * 0.25);
+  h.flushRaf(h.getNow());
+  assert.ok(h.win.scrollY > 200 && h.win.scrollY < 400, 'Flattened arc covers ~15.6% at quarter time');
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Mid-tween wheel is prevented');
+  assert.equal(api.state().animating, true, 'Mid-tween wheel is ignored');
+  h.setNow(3100);
+  h.flushRaf(h.getNow());
+  assert.equal(api.state().animating, true, 'Chapter tween still runs past 3000 ms');
+  const land1 = dur1 + 1;
+  h.setNow(land1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[1], 'Chapter tween lands exactly on rest 1');
+  assert.equal(api.state().animating, false, 'Tween ends idle');
+  assert.equal(api.state().chapter, 1, 'Chapter 1 after landing');
+
+  // Consecutive wheels walk chapters in both directions.
+  h.setNow(land1 + 300);
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Next wheel after gate is intercepted');
+  assert.equal(api.state().animating, true, 'Next wheel starts tween to chapter 2');
+  const start2 = h.getNow();
+  const dur2 = Math.min(6800, Math.max(3200, Math.abs(rest[2] - rest[1]) * 3.4));
+  h.setNow(start2 + dur2 + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[2], 'Next wheel lands on rest 2');
+  assert.equal(api.state().chapter, 2, 'Chapter 2 after second landing');
+
+  h.setNow(h.getNow() + 300);
+  ev = h.event({deltaY: -120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Wheel up is intercepted');
+  assert.equal(api.state().animating, true, 'Wheel up starts tween to chapter 1');
+  const startUp = h.getNow();
+  h.setNow(startUp + dur2 + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[1], 'Wheel up lands on rest 1');
+  assert.equal(api.state().chapter, 1, 'Chapter 1 after wheel up');
+
+  // Tail zone stays native; wheel up at tailStart returns to the previous chapter.
+  h.setNow(h.getNow() + 300);
+  h.setScrollY(rest[4]);
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, false, 'Wheel down at tailStart stays native');
+  assert.equal(api.state().animating, false, 'Wheel down at tailStart starts no tween');
+  h.setScrollY(rest[4] + 300);
+  h.setNow(h.getNow() + 20);
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, false, 'Wheel down inside tail stays native');
+  h.setNow(h.getNow() + 200);
+  ev = h.event({deltaY: -120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, false, 'Wheel up inside tail stays native');
+  assert.equal(api.state().animating, false, 'Wheel inside tail starts no tween');
+  h.setScrollY(rest[4]);
+  h.setNow(h.getNow() + 200);
+  ev = h.event({deltaY: -120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Wheel up at tailStart is intercepted');
+  assert.equal(api.state().animating, true, 'Wheel up at tailStart starts tween');
+  const startTail = h.getNow();
+  const durTail = Math.min(6800, Math.max(3200, Math.abs(rest[4] - rest[3]) * 3.4));
+  h.setNow(startTail + durTail + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[3], 'Tail wheel up lands on rest 3');
+  assert.equal(api.state().chapter, 3, 'Chapter 3 after tail wheel up');
+
+  // Pause text disables interception and stops an active tween; re-enabling snaps.
+  h.setNow(h.getNow() + 300);
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Wheel from chapter 3 starts tween');
+  assert.equal(api.state().animating, true, 'Tween active before pause');
+  h.setNow(h.getNow() + 500);
+  h.flushRaf(h.getNow());
+  assert.equal(api.state().animating, true, 'Tween still active mid-flight');
+  h.pause.textContent = 'Animar';
+  h.fire(h.pauseEvents, 'click', h.event());
+  assert.equal(api.state().enabled, false, 'Pause Animar disables interception');
+  assert.equal(api.state().animating, false, 'Pause Animar stops active tween');
+  assert.equal(h.rafLength(), 0, 'Pause Animar leaves no animation frames');
+  ev = h.event({deltaY: 120});
+  h.setNow(h.getNow() + 200);
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, false, 'Disabled wheel stays native');
+  assert.equal(api.state().animating, false, 'Disabled wheel starts no tween');
+  h.pause.textContent = 'Pausar';
+  h.triggerMutation();
+  assert.equal(api.state().enabled, true, 'Pause Pausar re-enables interception');
+  assert.ok(rest.some((value) => Math.abs(h.win.scrollY - value) < 1e-9), 'Re-enable snaps instantly to nearest anchor');
+  h.setNow(h.getNow() + 300);
+  ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, true, 'Wheel works after re-enable');
+  assert.equal(api.state().animating, true, 'Tween restarts after re-enable');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {list: rest} = storyRest(800);
+  h.setScrollY(rest[1]);
+
+  // Touch tap drift keeps its click; vertical swipe tweens; horizontal stays native.
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 500}]}));
+  let move = h.event({touches: [{clientX: 102, clientY: 505}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, false, 'Touch tap drift is not prevented');
+  h.fire(h.windowEvents, 'touchend', h.event());
+  assert.equal(api.state().animating, false, 'Touch tap starts no tween');
+
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 520}]}));
+  move = h.event({touches: [{clientX: 100, clientY: 470}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, true, 'Vertical touch swipe is prevented');
+  h.fire(h.windowEvents, 'touchend', h.event());
+  assert.equal(api.state().animating, true, 'Vertical touch swipe starts tween');
+  const dur = Math.min(6800, Math.max(3200, Math.abs(rest[2] - rest[1]) * 3.4));
+  h.setNow(dur + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[2], 'Vertical touch swipe lands on next rest');
+  assert.equal(api.state().chapter, 2, 'Chapter 2 after touch swipe');
+
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 500}]}));
+  move = h.event({touches: [{clientX: 160, clientY: 500}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, false, 'Horizontal touch swipe is not prevented');
+  h.fire(h.windowEvents, 'touchend', h.event());
+  assert.equal(api.state().animating, false, 'Horizontal touch swipe starts no tween');
+
+  const scrubTarget = {closest: (sel) => (sel === '#scrub' || sel.includes('input')) ? scrubTarget : null};
+  h.fire(h.windowEvents, 'touchstart', h.event({target: scrubTarget, touches: [{clientX: 100, clientY: 520}]}));
+  move = h.event({touches: [{clientX: 100, clientY: 440}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, false, 'Touch starting on #scrub is ignored');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {list: rest} = storyRest(800);
+  h.setScrollY(rest[1]);
+
+  let ev = h.event({key: 'ArrowDown', target: null});
+  h.fire(h.windowEvents, 'keydown', ev);
+  assert.equal(ev.defaultPrevented, true, 'ArrowDown is prevented');
+  assert.equal(ev.propagationStopped, true, 'ArrowDown stops propagation');
+  assert.equal(api.state().animating, true, 'ArrowDown starts tween');
+  const dur = Math.min(6800, Math.max(3200, Math.abs(rest[2] - rest[1]) * 3.4));
+  h.setNow(dur + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[2], 'ArrowDown lands on rest 2');
+
+  h.setNow(h.getNow() + 500);
+  ev = h.event({key: 'ArrowLeft'});
+  h.fire(h.windowEvents, 'keydown', ev);
+  assert.equal(ev.defaultPrevented, true, 'ArrowLeft is prevented');
+  assert.equal(ev.propagationStopped, true, 'ArrowLeft stops propagation');
+  assert.equal(api.state().animating, true, 'ArrowLeft starts tween');
+  h.setNow(h.getNow() + dur + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[1], 'ArrowLeft lands on rest 1');
+
+  h.setNow(h.getNow() + 500);
+  ev = h.event({key: 'ArrowRight'});
+  h.fire(h.windowEvents, 'keydown', ev);
+  assert.equal(ev.defaultPrevented, true, 'ArrowRight is prevented');
+  assert.equal(ev.propagationStopped, true, 'ArrowRight stops propagation');
+  assert.equal(api.state().animating, true, 'ArrowRight starts tween');
+  h.setNow(h.getNow() + dur + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[2], 'ArrowRight lands on rest 2');
+
+  const interactive = {closest: (sel) => sel === 'button,a,summary' ? interactive : null};
+  for (const name of ['button', 'link']) {
+    ev = h.event({key: ' ', target: interactive});
+    h.fire(h.windowEvents, 'keydown', ev);
+    assert.equal(ev.defaultPrevented, false, `Space on ${name} is not intercepted`);
+    assert.equal(ev.propagationStopped, false, `Space on ${name} does not stop propagation`);
+    assert.equal(api.state().animating, false, `Space on ${name} starts no tween`);
+  }
+
+  const scrubTarget = {closest: (sel) => (sel === '#scrub' || sel.includes('input')) ? scrubTarget : null};
+  ev = h.event({key: 'ArrowDown', target: scrubTarget});
+  h.fire(h.windowEvents, 'keydown', ev);
+  assert.equal(ev.defaultPrevented, false, 'ArrowDown on focused #scrub is not intercepted');
+  assert.equal(ev.propagationStopped, false, 'ArrowDown on focused #scrub does not stop propagation');
+  assert.equal(api.state().animating, false, 'ArrowDown on focused #scrub starts no tween');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {dist, list: rest} = storyRest(800);
+  h.setScrollY(rest[2]);
+  h.win.innerHeight = 1000;
+  h.fire(h.windowEvents, 'resize', h.event());
+  const newDist = 1000 * 1.72;
+  assert.ok(Math.abs(h.win.scrollY - (rest[2] / dist) * newDist) < 1e-6, 'Resize preserves relative story progress');
+  assert.ok(Math.abs(api.state().anchors[2] - newDist * 2.41) < 1e-9, 'Anchors recompute from live geometry');
+
+  h.setScrollY(0);
+  h.setNow(0);
+  h.fire(h.windowEvents, 'wheel', h.event({deltaY: 120}));
+  assert.equal(api.state().animating, true, 'Tween active before resize');
+  h.setNow(500);
+  h.flushRaf(h.getNow());
+  h.win.innerHeight = 1200;
+  h.fire(h.windowEvents, 'resize', h.event());
+  assert.equal(api.state().animating, false, 'Resize stops active tween');
+  assert.ok(Math.abs(h.win.scrollY - (1200 * 1.72) * 1.41) < 1e-9, 'Resize lands active tween on remembered target anchor');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {list: rest} = storyRest(800);
+  h.setScrollY(rest[1] + 900);
+  h.fire(h.windowEvents, 'scroll', h.event());
+  h.flushTimers();
+  assert.equal(api.state().animating, true, 'Scroll settle starts a snap tween');
+  const distance = Math.abs(rest[2] - (rest[1] + 900));
+  const settleDur = Math.min(1000, Math.max(480, distance * 1.5));
+  h.setNow(settleDur + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[2], 'Settle lands on the nearest anchor');
+  assert.equal(api.state().animating, false, 'Settle tween ends idle');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  h.setReduce(true);
+  assert.equal(api.state().enabled, false, 'Reduced motion disables scene interception');
+  h.setScrollY(800);
+  const ev = h.event({deltaY: 120});
+  h.fire(h.windowEvents, 'wheel', ev);
+  assert.equal(ev.defaultPrevented, false, 'Reduced motion keeps native wheel');
+  h.setReduce(false);
+  assert.equal(api.state().enabled, true, 'Reduced motion off re-enables scene interception');
 }
 
 console.log('PASS: project story cards, fixed templates (pliego/sala/croma), hidden manual navigation, assets, transition wiring');
