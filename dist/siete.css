@@ -186,3 +186,11 @@ form option{background:#101412}
 @media(prefers-reduced-motion:reduce){.copy{transition:none}}
 
 #brief{scroll-margin-top:108px}
+
+/* Visible focus and readable state feedback for interactive controls. */
+.choices button:focus-visible,.selectors a:focus-visible,.method a:focus-visible,.direct:focus-visible,.mail:focus-visible,#brief-result :is(a,button):focus-visible,#brief .submit:focus-visible{outline:2px solid var(--mint);outline-offset:4px;border-radius:2px}
+#brief :is(input,textarea,select):focus-visible{outline:2px solid var(--mint);outline-offset:4px;border-bottom-color:var(--mint)}
+.examples[aria-live],#brief-result[aria-live]{overflow-wrap:anywhere}
+.examples p[hidden],#brief-result[hidden]{display:none}
+#brief-result[aria-live]{scroll-margin-top:24px}
+#copy-status{min-height:1.2em;margin:8px 0 0}

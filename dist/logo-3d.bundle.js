@@ -22594,8 +22594,10 @@ void main() {
     const devices = [device(2.36, 1.48, 0), device(0.91, 1.27, 1), device(0.57, 1.17, 2)];
     const balls = [], pins = [];
     const lineMaterial = new LineBasicMaterial({ color: 12709590, transparent: true, opacity: 0.56 });
-    function connect(g, a, b) {
-      g.add(new Line(new BufferGeometry().setFromPoints([a.position, b.position]), lineMaterial));
+    function connect(g, a, b, material = lineMaterial) {
+      const line = new Line(new BufferGeometry().setFromPoints([a.position, b.position]), material);
+      g.add(line);
+      return line;
     }
     for (let i = 0; i < 32; i++) {
       const v = new Vector3().setFromSphericalCoords(1.35, Math.acos(1 - 2 * (i + 0.5) / 32), i * 2.39996);
@@ -22605,10 +22607,13 @@ void main() {
     }
     const core = put(hub, geometry, metal);
     core.scale.setScalar(0.45);
+    const pinLines = [];
     for (let i = 0; i < 14; i++) {
       const a = i * Math.PI / 7, r = i % 2 ? 1.38 : 1.65;
       const node = put(hub, new SphereGeometry(0.084, 24, 18), ivory, r * Math.cos(a), r * Math.sin(a), 0.34 * Math.sin(a * 3));
-      connect(hub, core, node);
+      const lineMat = new LineBasicMaterial({ color: 12709590, transparent: true, opacity: 0.34 });
+      connect(hub, core, node, lineMat);
+      pinLines.push(lineMat);
       pins.push(node);
     }
     function fit(p, time) {
@@ -22634,11 +22639,18 @@ void main() {
     }
     function highlight(index, time) {
       hub.rotation.set(0.19, 0.16 * Math.sin(time * 0.5), -0.08);
-      pins.forEach((node, i) => {
-        node.material = i === index ? glow : ivory;
-        node.scale.setScalar(i === index ? 2.1 + 0.3 * Math.sin(time * 3) : 1);
-      });
+      core.scale.setScalar(0.45 * (1 + 0.1 * Math.sin(time * 3.2)));
       core.rotation.y = 0.48 * Math.sin(time * 0.45);
+      pins.forEach((node, i) => {
+        const on = i === index;
+        node.material = on ? glow : ivory;
+        node.scale.setScalar(on ? 2.1 + 0.3 * Math.sin(time * 3) : 1);
+        const lineMat = pinLines[i];
+        if (lineMat) {
+          lineMat.color.setHex(on ? 11925962 : 12709590);
+          lineMat.opacity = on ? 0.98 : 0.34;
+        }
+      });
     }
     return { frame, web, network, hub, fit, devicesAt, nodes, highlight };
   }
@@ -24611,12 +24623,18 @@ void main() {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       render?.();
-    }, onScroll = function() {
-      target = clamp2(scrollY / Math.max(1, journey.offsetHeight + parseFloat(getComputedStyle(journey).marginBottom) - document.querySelector(".stage").offsetHeight));
+    }, onProgress = function() {
+      target = readHero();
+      const snap = getSnapshot();
+      if (snap && snap.capabilities && Number.isFinite(snap.capabilities.selected)) {
+        selected = Math.max(0, Math.min(13, Math.round(snap.capabilities.selected)));
+      }
       if (paused || reduce.matches) {
         progress = target;
-        render();
+        render?.();
       }
+    }, onScroll = function() {
+      onProgress();
     }, loop = function(now) {
       if (!paused && !document.hidden) {
         const dt = Math.min((now - last) / 1e3, 0.05);
@@ -24692,15 +24710,33 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
     const art = makeObjects(scene, geometry, material);
     let selected = 0;
     document.addEventListener("feature", (e) => {
-      selected = e.detail;
+      const raw = e && e.detail;
+      const value = Number(raw && typeof raw === "object" ? raw.selected ?? raw.index ?? raw.value : raw);
+      if (Number.isFinite(value)) selected = Math.max(0, Math.min(13, Math.round(value)));
+      art.highlight(selected, time);
       render?.();
     });
     const clamp2 = (x) => Math.max(0, Math.min(1, x));
     const ease = (x) => MathUtils.smoothstep(x, 0, 1);
     const journey = document.querySelector(".journey");
     const visibleHeight = 16 * Math.tan(17 * Math.PI / 180);
+    const getSnapshot = () => window.hcScenes && window.hcScenes.snapshot;
+    const readHero = () => {
+      const snap = getSnapshot();
+      if (snap && Number.isFinite(snap.hero)) return clamp2(snap.hero);
+      return clamp2(scrollY / Math.max(1, journey.offsetHeight + parseFloat(getComputedStyle(journey).marginBottom) - document.querySelector(".stage").offsetHeight));
+    };
     render = () => {
       const mobile = width <= 800, still = paused || reduce.matches;
+      const snap = getSnapshot();
+      const snapChapters = snap && Array.isArray(snap.chapters) ? snap.chapters : null;
+      const snapProgressOf = (page, index) => {
+        if (!snapChapters) return null;
+        let entry = null;
+        if (page && page.id) entry = snapChapters.find((c) => c && c.id === page.id) || null;
+        if (!entry) entry = snapChapters[index] || null;
+        return entry && Number.isFinite(entry.progress) ? clamp2(entry.progress) : null;
+      };
       const p = still ? Math.round(target) : progress, turn = ease((p - 0.22) / 0.56);
       const unit = visibleHeight / height;
       const natural = innerHeight < 664 || innerWidth < 355;
@@ -24715,7 +24751,13 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
         first.style.cssText = second.style.cssText = "";
       }
       const sequence = document.body.classList.contains("sequence");
-      const exit = sequence ? 1 - Number(document.querySelector(".stage").style.opacity || 1) : clamp2(-document.querySelector(".stage").getBoundingClientRect().top / height);
+      let exit;
+      if (sequence) {
+        const p0 = snapProgressOf(pages[0], 0);
+        exit = p0 !== null ? ease((p0 - 0.26) / 0.16) : 1 - Number(document.querySelector(".stage").style.opacity || 1);
+      } else {
+        exit = clamp2(-document.querySelector(".stage").getBoundingClientRect().top / height);
+      }
       logo.position.set(mobile ? 0 : width * unit * 0.22 * (1 - 2 * turn), (mobile ? -1.39 : 0) + exit * visibleHeight, 0);
       logo.rotation.set(0.12 + my * 0.12, 0.25 + turn * Math.PI * 1.72 + mx * 0.18 + exit * 2, Math.sin(time * 0.6) * 0.025);
       logo.scale.setScalar(Math.min(mobile ? 0.52 : 1.1, width * unit * (mobile ? 0.24 : 0.14)) * (1 + Math.sin(p * Math.PI) * 0.28) * (1 - 0.7 * exit));
@@ -24738,8 +24780,10 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
         const y = rect.top + rect.height / 2;
         const travel = (height / 2 - y) / height;
         const reveal = Number(chapters[i].dataset.reveal ?? 1);
-        const top = pages[i].getBoundingClientRect().top;
-        chapter += ease((height - top) / (0.82 * height));
+        const page = pages[i];
+        const top = page.getBoundingClientRect().top;
+        const snapChapter = snapProgressOf(page, i);
+        chapter += ease(snapChapter !== null ? snapChapter / 0.82 : (height - top) / (0.82 * height));
         if (i === 3) return;
         if (rect.bottom < 0 || rect.top > height || reveal === 0) {
           if (i !== 4) objects[i].visible = false;
@@ -24752,9 +24796,11 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
         object.scale.setScalar(Math.min(rect.width, rect.height) * unit * [0.24, 0.23, 0.25, 0.225, 0.28][i] * (0.52 + 0.48 * entry));
         if (i === 0 || i === 2) {
           const hold = chapters[i].parentElement.offsetHeight - chapters[i].offsetHeight;
-          const f = clamp2(-top / Math.max(1, hold));
+          const fallbackF = clamp2(-top / Math.max(1, hold));
+          const detail = i === 0 ? snap && snap.services : snap && snap.methods;
+          const f = detail && Number.isFinite(detail.fraction) ? clamp2(detail.fraction) : fallbackF;
           if (i === 0) {
-            const index = still ? 0 : Math.round(f * 2);
+            const index = still ? 0 : detail && Number.isFinite(detail.index) ? Math.max(0, Math.min(2, Math.round(detail.index))) : Math.round(f * 2);
             const model = [cube, art.web, art.network][index];
             cube.visible = index === 0;
             model.visible = true;
@@ -24796,6 +24842,7 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
       onScroll();
     });
     addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("hc-progress", onProgress);
     addEventListener("pointermove", (e) => {
       if (!paused) {
         mx = e.clientX / innerWidth - 0.5;

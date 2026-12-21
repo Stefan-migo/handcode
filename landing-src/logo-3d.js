@@ -47,13 +47,34 @@ const pages=slots.map(slot=>slot.closest('.chapter'));
 const {cube,studio:study,assemble,drawMark}=createStudies(scene,geometry,material,shape);
 const art=makeObjects(scene,geometry,material);
 let selected=0;
-document.addEventListener('feature',e=>{selected=e.detail;render?.()});
+document.addEventListener('feature',e=>{
+  const raw=e&&e.detail;
+  const value=Number(raw&&typeof raw==='object'?(raw.selected??raw.index??raw.value):raw);
+  if(Number.isFinite(value))selected=Math.max(0,Math.min(13,Math.round(value)));
+  art.highlight(selected,time);
+  render?.();
+});
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>THREE.MathUtils.smoothstep(x,0,1);
 const journey=document.querySelector('.journey');
 const visibleHeight=16*Math.tan(17*Math.PI/180);
+const getSnapshot=()=>window.hcScenes&&window.hcScenes.snapshot;
+const readHero=()=>{
+  const snap=getSnapshot();
+  if(snap&&Number.isFinite(snap.hero))return clamp(snap.hero);
+  return clamp(scrollY/Math.max(1,journey.offsetHeight+parseFloat(getComputedStyle(journey).marginBottom)-document.querySelector('.stage').offsetHeight));
+};
 render=()=>{
   const mobile=width<=800, still=paused||reduce.matches;
+  const snap=getSnapshot();
+  const snapChapters=snap&&Array.isArray(snap.chapters)?snap.chapters:null;
+  const snapProgressOf=(page,index)=>{
+    if(!snapChapters)return null;
+    let entry=null;
+    if(page&&page.id)entry=snapChapters.find(c=>c&&c.id===page.id)||null;
+    if(!entry)entry=snapChapters[index]||null;
+    return entry&&Number.isFinite(entry.progress)?clamp(entry.progress):null;
+  };
   const p=still?Math.round(target):progress, turn=ease((p-.22)/.56);
   const unit=visibleHeight/height;
   const natural=innerHeight<664||innerWidth<355;
@@ -69,7 +90,13 @@ render=()=>{
     first.style.cssText=second.style.cssText='';
   }
   const sequence=document.body.classList.contains('sequence');
-  const exit=sequence?1-Number(document.querySelector('.stage').style.opacity||1):clamp(-document.querySelector('.stage').getBoundingClientRect().top/height);
+  let exit;
+  if(sequence){
+    const p0=snapProgressOf(pages[0],0);
+    exit=p0!==null?ease((p0-.26)/.16):1-Number(document.querySelector('.stage').style.opacity||1);
+  }else{
+    exit=clamp(-document.querySelector('.stage').getBoundingClientRect().top/height);
+  }
   logo.position.set(mobile?0:width*unit*.22*(1-2*turn), (mobile?-1.39:0)+exit*visibleHeight,0);
   logo.rotation.set(.12+my*.12,.25+turn*Math.PI*1.72+mx*.18+exit*2,Math.sin(time*.6)*.025);
   logo.scale.setScalar(Math.min(mobile?.52:1.1,width*unit*(mobile?.24:.14))*(1+Math.sin(p*Math.PI)*.28)*(1-.7*exit));
@@ -89,8 +116,10 @@ render=()=>{
     const y=rect.top+rect.height/2;
     const travel=(height/2-y)/height;
     const reveal=Number(chapters[i].dataset.reveal??1);
-    const top=pages[i].getBoundingClientRect().top;
-    chapter+=ease((height-top)/(.82*height));
+    const page=pages[i];
+    const top=page.getBoundingClientRect().top;
+    const snapChapter=snapProgressOf(page,i);
+    chapter+=ease(snapChapter!==null?snapChapter/.82:(height-top)/(.82*height));
     if(i===3)return;
     if(rect.bottom<0||rect.top>height||reveal===0){
       if(i!==4)objects[i].visible=false;
@@ -103,9 +132,11 @@ render=()=>{
     object.scale.setScalar(Math.min(rect.width,rect.height)*unit*[.24,.23,.25,.225,.28][i]*(.52+.48*entry));
     if(i===0||i===2){
       const hold=chapters[i].parentElement.offsetHeight-chapters[i].offsetHeight;
-      const f=clamp(-top/Math.max(1,hold));
+      const fallbackF=clamp(-top/Math.max(1,hold));
+      const detail=i===0?(snap&&snap.services):(snap&&snap.methods);
+      const f=detail&&Number.isFinite(detail.fraction)?clamp(detail.fraction):fallbackF;
       if(i===0){
-        const index=still?0:Math.round(f*2);
+        const index=still?0:(detail&&Number.isFinite(detail.index)?Math.max(0,Math.min(2,Math.round(detail.index))):Math.round(f*2));
         const model=[cube,art.web,art.network][index];
         cube.visible=index===0;model.visible=true;
         model.position.copy(cube.position);
@@ -140,13 +171,19 @@ render=()=>{
   renderer.clearDepth();
   renderer.render(scene,camera);
 };
-function onScroll(){
-  target=clamp(scrollY/Math.max(1,journey.offsetHeight+parseFloat(getComputedStyle(journey).marginBottom)-document.querySelector('.stage').offsetHeight));
-  if(paused||reduce.matches){progress=target;render()}
+function onProgress(){
+  target=readHero();
+  const snap=getSnapshot();
+  if(snap&&snap.capabilities&&Number.isFinite(snap.capabilities.selected)){
+    selected=Math.max(0,Math.min(13,Math.round(snap.capabilities.selected)));
+  }
+  if(paused||reduce.matches){progress=target;render?.()}
 }
+function onScroll(){onProgress()}
 resize();onScroll();
 addEventListener('resize',()=>{resize();onScroll()});
 addEventListener('scroll',onScroll,{passive:true});
+document.addEventListener('hc-progress',onProgress);
 addEventListener('pointermove',e=>{
   if(!paused){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5}
 },{passive:true});

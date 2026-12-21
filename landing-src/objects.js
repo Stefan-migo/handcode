@@ -45,7 +45,11 @@ export function makeObjects(scene,geometry,metal){
   const devices=[device(2.36,1.48,0),device(.91,1.27,1),device(.57,1.17,2)];
   const balls=[],pins=[];
   const lineMaterial=new T.LineBasicMaterial({color:0xc1eed6,transparent:true,opacity:.56});
-  function connect(g,a,b){g.add(new T.Line(new T.BufferGeometry().setFromPoints([a.position,b.position]),lineMaterial))}
+  function connect(g,a,b,material=lineMaterial){
+    const line=new T.Line(new T.BufferGeometry().setFromPoints([a.position,b.position]),material);
+    g.add(line);
+    return line;
+  }
   for(let i=0;i<32;i++){
     const v=new T.Vector3().setFromSphericalCoords(1.35,Math.acos(1-2*(i+.5)/32),i*2.39996);
     const b=put(network,new T.SphereGeometry(i%4?.066:.112,24,16),i%4?metal:ivory,...v.toArray());
@@ -53,10 +57,12 @@ export function makeObjects(scene,geometry,metal){
     balls.push(b);
   }
   const core=put(hub,geometry,metal);core.scale.setScalar(.45);
+  const pinLines=[];
   for(let i=0;i<14;i++){
     const a=i*Math.PI/7,r=i%2?1.38:1.65;
     const node=put(hub,new T.SphereGeometry(.084,24,18),ivory,r*Math.cos(a),r*Math.sin(a),.34*Math.sin(a*3));
-    connect(hub,core,node);pins.push(node);
+    const lineMat=new T.LineBasicMaterial({color:0xc1eed6,transparent:true,opacity:.34});
+    connect(hub,core,node,lineMat);pinLines.push(lineMat);pins.push(node);
   }
   function fit(p,time){
     frame.rotation.set(.22,.18+.26*Math.sin(p*3),-.23);
@@ -81,8 +87,18 @@ export function makeObjects(scene,geometry,metal){
   }
   function highlight(index,time){
     hub.rotation.set(.19,.16*Math.sin(time*.5),-.08);
-    pins.forEach((node,i)=>{node.material=i===index?glow:ivory;node.scale.setScalar(i===index?2.1+.3*Math.sin(time*3):1)});
+    core.scale.setScalar(.45*(1+.1*Math.sin(time*3.2)));
     core.rotation.y=.48*Math.sin(time*.45);
+    pins.forEach((node,i)=>{
+      const on=i===index;
+      node.material=on?glow:ivory;
+      node.scale.setScalar(on?2.1+.3*Math.sin(time*3):1);
+      const lineMat=pinLines[i];
+      if(lineMat){
+        lineMat.color.setHex(on?0xb5f9ca:0xc1eed6);
+        lineMat.opacity=on?.98:.34;
+      }
+    });
   }
   return {frame,web,network,hub,fit,devicesAt,nodes,highlight};
 }
