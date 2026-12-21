@@ -12,6 +12,7 @@ const copies = [
   ['landing-src/landing-content.js', 'dist/landing-content.js'],
   ['landing-src/landing-i18n.js', 'dist/landing-i18n.js'],
   ['landing-src/stack.js', 'dist/stack.js'],
+  ['landing-src/scenes.js', 'dist/scenes.js'],
   ['landing-src/assets/mark.svg', 'dist/assets/mark.svg'],
   ['landing-src/assets/handcode-symbol-color-dark.svg', 'dist/assets/handcode-symbol-color-dark.svg'],
   ['landing-src/THREE-LICENSE.txt', 'dist/THREE-LICENSE.txt'],
