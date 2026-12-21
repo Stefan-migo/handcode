@@ -2,11 +2,11 @@ window.proyecto={
  nombre:'Post-Cronos',sitio:'https://post-cronos-web.vercel.app/',gesto:'orbita',
  pantallas:['inicio','la-distopia','utopia','la-tienda-de-los-deseos'],
  capitulos:[
- ['Portada','Post-','Cronos','Córdoba, 2060. La web de la muestra de Hora French propone un viaje al futuro desde el Palacio Ferreyra.',0],
- ['Desafío','¿Cómo abrir','el futuro?','Una sala encierra al visitante en un laberinto. Otra lo rodea de luz y vegetación. ¿Cómo anticipar esas sensaciones en una pantalla?',1],
- ['Búsqueda','Del miedo','al deseo.','La Distopía y Utopía presentan dos futuros opuestos. En la web, el cambio de luz entre las salas cuenta parte de la historia.',2],
- ['Solución','De sala','en sala.','La página principal presenta las tres salas. Desde cada ficha puedes seguir a la siguiente o volver al recorrido de la muestra.',0],
- ['Resultado','¿Qué futuro','imaginas?','El viaje termina en La Tienda de los Deseos. Allí, la instalación propone transformar dibujos, palabras y audios del público en imágenes.',3,'Conocer Post-Cronos']
+ ['Portada','Post-','Cronos','Hora French imagina la Córdoba de 2060 en tres salas del Palacio Ferreyra. Mientras se prepara la muestra, el equipo también necesita contar cómo se construye.',0],
+ ['Desafío','¿Dónde va','esta foto?','Una foto de Utopía puede ser la portada de la sala o parte del registro del montaje. El equipo necesitaba saber qué estaba cambiando antes de publicar.',2],
+ ['Búsqueda','Seguir','el recorrido.','Tomamos como guía el recorrido del público. Si La Distopía y Utopía tienen páginas distintas, quien las actualiza debería encontrarlas por esos mismos nombres.',1],
+ ['Solución','Editar por','página.','Organizamos el editor por páginas. Cada sala muestra su dirección y separa la portada de la galería de proceso. La presentación general se edita aparte.',0],
+ ['Resultado','Un archivo','en marcha.','El equipo puede sumar fotos a una sala sin cambiar su portada. El público puede recorrer las tres, conocer a la Escuadrona y seguir las novedades.',3,'Visitar Post-Cronos']
  ],
  plantillas:[['firma','duo','fotos','adaptable','trio'],['sello','duo','abanico','movil','libro'],['cine','duo','fotos','adaptable','trio']]
 }

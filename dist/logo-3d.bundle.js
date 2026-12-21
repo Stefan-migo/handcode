@@ -18338,6 +18338,197 @@ void main() {
       return data;
     }
   };
+  var LineBasicMaterial = class extends Material {
+    static get type() {
+      return "LineBasicMaterial";
+    }
+    constructor(parameters) {
+      super();
+      this.isLineBasicMaterial = true;
+      this.color = new Color(16777215);
+      this.map = null;
+      this.linewidth = 1;
+      this.linecap = "round";
+      this.linejoin = "round";
+      this.fog = true;
+      this.setValues(parameters);
+    }
+    copy(source) {
+      super.copy(source);
+      this.color.copy(source.color);
+      this.map = source.map;
+      this.linewidth = source.linewidth;
+      this.linecap = source.linecap;
+      this.linejoin = source.linejoin;
+      this.fog = source.fog;
+      return this;
+    }
+  };
+  var _vStart = /* @__PURE__ */ new Vector3();
+  var _vEnd = /* @__PURE__ */ new Vector3();
+  var _inverseMatrix$1 = /* @__PURE__ */ new Matrix4();
+  var _ray$1 = /* @__PURE__ */ new Ray();
+  var _sphere$1 = /* @__PURE__ */ new Sphere();
+  var _intersectPointOnRay = /* @__PURE__ */ new Vector3();
+  var _intersectPointOnSegment = /* @__PURE__ */ new Vector3();
+  var Line = class extends Object3D {
+    constructor(geometry = new BufferGeometry(), material = new LineBasicMaterial()) {
+      super();
+      this.isLine = true;
+      this.type = "Line";
+      this.geometry = geometry;
+      this.material = material;
+      this.updateMorphTargets();
+    }
+    copy(source, recursive) {
+      super.copy(source, recursive);
+      this.material = Array.isArray(source.material) ? source.material.slice() : source.material;
+      this.geometry = source.geometry;
+      return this;
+    }
+    computeLineDistances() {
+      const geometry = this.geometry;
+      if (geometry.index === null) {
+        const positionAttribute = geometry.attributes.position;
+        const lineDistances = [0];
+        for (let i = 1, l = positionAttribute.count; i < l; i++) {
+          _vStart.fromBufferAttribute(positionAttribute, i - 1);
+          _vEnd.fromBufferAttribute(positionAttribute, i);
+          lineDistances[i] = lineDistances[i - 1];
+          lineDistances[i] += _vStart.distanceTo(_vEnd);
+        }
+        geometry.setAttribute("lineDistance", new Float32BufferAttribute(lineDistances, 1));
+      } else {
+        console.warn("THREE.Line.computeLineDistances(): Computation only possible with non-indexed BufferGeometry.");
+      }
+      return this;
+    }
+    raycast(raycaster, intersects2) {
+      const geometry = this.geometry;
+      const matrixWorld = this.matrixWorld;
+      const threshold = raycaster.params.Line.threshold;
+      const drawRange = geometry.drawRange;
+      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+      _sphere$1.copy(geometry.boundingSphere);
+      _sphere$1.applyMatrix4(matrixWorld);
+      _sphere$1.radius += threshold;
+      if (raycaster.ray.intersectsSphere(_sphere$1) === false) return;
+      _inverseMatrix$1.copy(matrixWorld).invert();
+      _ray$1.copy(raycaster.ray).applyMatrix4(_inverseMatrix$1);
+      const localThreshold = threshold / ((this.scale.x + this.scale.y + this.scale.z) / 3);
+      const localThresholdSq = localThreshold * localThreshold;
+      const step = this.isLineSegments ? 2 : 1;
+      const index = geometry.index;
+      const attributes = geometry.attributes;
+      const positionAttribute = attributes.position;
+      if (index !== null) {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(index.count, drawRange.start + drawRange.count);
+        for (let i = start, l = end - 1; i < l; i += step) {
+          const a = index.getX(i);
+          const b = index.getX(i + 1);
+          const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a, b);
+          if (intersect) {
+            intersects2.push(intersect);
+          }
+        }
+        if (this.isLineLoop) {
+          const a = index.getX(end - 1);
+          const b = index.getX(start);
+          const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a, b);
+          if (intersect) {
+            intersects2.push(intersect);
+          }
+        }
+      } else {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
+        for (let i = start, l = end - 1; i < l; i += step) {
+          const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, i, i + 1);
+          if (intersect) {
+            intersects2.push(intersect);
+          }
+        }
+        if (this.isLineLoop) {
+          const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, end - 1, start);
+          if (intersect) {
+            intersects2.push(intersect);
+          }
+        }
+      }
+    }
+    updateMorphTargets() {
+      const geometry = this.geometry;
+      const morphAttributes = geometry.morphAttributes;
+      const keys = Object.keys(morphAttributes);
+      if (keys.length > 0) {
+        const morphAttribute = morphAttributes[keys[0]];
+        if (morphAttribute !== void 0) {
+          this.morphTargetInfluences = [];
+          this.morphTargetDictionary = {};
+          for (let m = 0, ml = morphAttribute.length; m < ml; m++) {
+            const name = morphAttribute[m].name || String(m);
+            this.morphTargetInfluences.push(0);
+            this.morphTargetDictionary[name] = m;
+          }
+        }
+      }
+    }
+  };
+  function checkIntersection(object, raycaster, ray, thresholdSq, a, b) {
+    const positionAttribute = object.geometry.attributes.position;
+    _vStart.fromBufferAttribute(positionAttribute, a);
+    _vEnd.fromBufferAttribute(positionAttribute, b);
+    const distSq = ray.distanceSqToSegment(_vStart, _vEnd, _intersectPointOnRay, _intersectPointOnSegment);
+    if (distSq > thresholdSq) return;
+    _intersectPointOnRay.applyMatrix4(object.matrixWorld);
+    const distance = raycaster.ray.origin.distanceTo(_intersectPointOnRay);
+    if (distance < raycaster.near || distance > raycaster.far) return;
+    return {
+      distance,
+      // What do we want? intersection point on the ray or on the segment??
+      // point: raycaster.ray.at( distance ),
+      point: _intersectPointOnSegment.clone().applyMatrix4(object.matrixWorld),
+      index: a,
+      face: null,
+      faceIndex: null,
+      barycoord: null,
+      object
+    };
+  }
+  var _start = /* @__PURE__ */ new Vector3();
+  var _end = /* @__PURE__ */ new Vector3();
+  var LineSegments = class extends Line {
+    constructor(geometry, material) {
+      super(geometry, material);
+      this.isLineSegments = true;
+      this.type = "LineSegments";
+    }
+    computeLineDistances() {
+      const geometry = this.geometry;
+      if (geometry.index === null) {
+        const positionAttribute = geometry.attributes.position;
+        const lineDistances = [];
+        for (let i = 0, l = positionAttribute.count; i < l; i += 2) {
+          _start.fromBufferAttribute(positionAttribute, i);
+          _end.fromBufferAttribute(positionAttribute, i + 1);
+          lineDistances[i] = i === 0 ? 0 : lineDistances[i - 1];
+          lineDistances[i + 1] = lineDistances[i] + _start.distanceTo(_end);
+        }
+        geometry.setAttribute("lineDistance", new Float32BufferAttribute(lineDistances, 1));
+      } else {
+        console.warn("THREE.LineSegments.computeLineDistances(): Computation only possible with non-indexed BufferGeometry.");
+      }
+      return this;
+    }
+  };
+  var CanvasTexture = class extends Texture {
+    constructor(canvas2, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy) {
+      super(canvas2, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+      this.isCanvasTexture = true;
+      this.needsUpdate = true;
+    }
+  };
   var Curve = class {
     constructor() {
       this.type = "Curve";
@@ -19358,6 +19549,92 @@ void main() {
       return this;
     }
   };
+  var _v0 = /* @__PURE__ */ new Vector3();
+  var _v1$1 = /* @__PURE__ */ new Vector3();
+  var _normal = /* @__PURE__ */ new Vector3();
+  var _triangle = /* @__PURE__ */ new Triangle();
+  var EdgesGeometry = class extends BufferGeometry {
+    constructor(geometry = null, thresholdAngle = 1) {
+      super();
+      this.type = "EdgesGeometry";
+      this.parameters = {
+        geometry,
+        thresholdAngle
+      };
+      if (geometry !== null) {
+        const precisionPoints = 4;
+        const precision = Math.pow(10, precisionPoints);
+        const thresholdDot = Math.cos(DEG2RAD * thresholdAngle);
+        const indexAttr = geometry.getIndex();
+        const positionAttr = geometry.getAttribute("position");
+        const indexCount = indexAttr ? indexAttr.count : positionAttr.count;
+        const indexArr = [0, 0, 0];
+        const vertKeys = ["a", "b", "c"];
+        const hashes = new Array(3);
+        const edgeData = {};
+        const vertices = [];
+        for (let i = 0; i < indexCount; i += 3) {
+          if (indexAttr) {
+            indexArr[0] = indexAttr.getX(i);
+            indexArr[1] = indexAttr.getX(i + 1);
+            indexArr[2] = indexAttr.getX(i + 2);
+          } else {
+            indexArr[0] = i;
+            indexArr[1] = i + 1;
+            indexArr[2] = i + 2;
+          }
+          const { a, b, c } = _triangle;
+          a.fromBufferAttribute(positionAttr, indexArr[0]);
+          b.fromBufferAttribute(positionAttr, indexArr[1]);
+          c.fromBufferAttribute(positionAttr, indexArr[2]);
+          _triangle.getNormal(_normal);
+          hashes[0] = `${Math.round(a.x * precision)},${Math.round(a.y * precision)},${Math.round(a.z * precision)}`;
+          hashes[1] = `${Math.round(b.x * precision)},${Math.round(b.y * precision)},${Math.round(b.z * precision)}`;
+          hashes[2] = `${Math.round(c.x * precision)},${Math.round(c.y * precision)},${Math.round(c.z * precision)}`;
+          if (hashes[0] === hashes[1] || hashes[1] === hashes[2] || hashes[2] === hashes[0]) {
+            continue;
+          }
+          for (let j = 0; j < 3; j++) {
+            const jNext = (j + 1) % 3;
+            const vecHash0 = hashes[j];
+            const vecHash1 = hashes[jNext];
+            const v0 = _triangle[vertKeys[j]];
+            const v1 = _triangle[vertKeys[jNext]];
+            const hash = `${vecHash0}_${vecHash1}`;
+            const reverseHash = `${vecHash1}_${vecHash0}`;
+            if (reverseHash in edgeData && edgeData[reverseHash]) {
+              if (_normal.dot(edgeData[reverseHash].normal) <= thresholdDot) {
+                vertices.push(v0.x, v0.y, v0.z);
+                vertices.push(v1.x, v1.y, v1.z);
+              }
+              edgeData[reverseHash] = null;
+            } else if (!(hash in edgeData)) {
+              edgeData[hash] = {
+                index0: indexArr[j],
+                index1: indexArr[jNext],
+                normal: _normal.clone()
+              };
+            }
+          }
+        }
+        for (const key in edgeData) {
+          if (edgeData[key]) {
+            const { index0, index1 } = edgeData[key];
+            _v0.fromBufferAttribute(positionAttr, index0);
+            _v1$1.fromBufferAttribute(positionAttr, index1);
+            vertices.push(_v0.x, _v0.y, _v0.z);
+            vertices.push(_v1$1.x, _v1$1.y, _v1$1.z);
+          }
+        }
+        this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      }
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+  };
   var Shape = class extends Path {
     constructor(points) {
       super(points);
@@ -20299,6 +20576,66 @@ void main() {
     }
     static fromJSON(data) {
       return new _SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
+    }
+  };
+  var TorusGeometry = class _TorusGeometry extends BufferGeometry {
+    constructor(radius = 1, tube = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2) {
+      super();
+      this.type = "TorusGeometry";
+      this.parameters = {
+        radius,
+        tube,
+        radialSegments,
+        tubularSegments,
+        arc
+      };
+      radialSegments = Math.floor(radialSegments);
+      tubularSegments = Math.floor(tubularSegments);
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      const center = new Vector3();
+      const vertex2 = new Vector3();
+      const normal = new Vector3();
+      for (let j = 0; j <= radialSegments; j++) {
+        for (let i = 0; i <= tubularSegments; i++) {
+          const u = i / tubularSegments * arc;
+          const v = j / radialSegments * Math.PI * 2;
+          vertex2.x = (radius + tube * Math.cos(v)) * Math.cos(u);
+          vertex2.y = (radius + tube * Math.cos(v)) * Math.sin(u);
+          vertex2.z = tube * Math.sin(v);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          center.x = radius * Math.cos(u);
+          center.y = radius * Math.sin(u);
+          normal.subVectors(vertex2, center).normalize();
+          normals.push(normal.x, normal.y, normal.z);
+          uvs.push(i / tubularSegments);
+          uvs.push(j / radialSegments);
+        }
+      }
+      for (let j = 1; j <= radialSegments; j++) {
+        for (let i = 1; i <= tubularSegments; i++) {
+          const a = (tubularSegments + 1) * j + i - 1;
+          const b = (tubularSegments + 1) * (j - 1) + i - 1;
+          const c = (tubularSegments + 1) * (j - 1) + i;
+          const d = (tubularSegments + 1) * j + i;
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    static fromJSON(data) {
+      return new _TorusGeometry(data.radius, data.tube, data.radialSegments, data.tubularSegments, data.arc);
     }
   };
   var TubeGeometry = class _TubeGeometry extends BufferGeometry {
@@ -22182,6 +22519,128 @@ void main() {
     } else {
       window.__THREE__ = REVISION;
     }
+  }
+
+  // landing-src/objects.js
+  function makeObjects(scene, geometry, metal) {
+    const group = () => {
+      const g = new Group();
+      scene.add(g);
+      return g;
+    };
+    const frame = group(), web = group(), network = group(), hub = group();
+    const ivory = new MeshStandardMaterial({ color: 15919053, metalness: 0.46, roughness: 0.21 });
+    const dark = new MeshStandardMaterial({ color: 1648676, metalness: 0.68, roughness: 0.32 });
+    const glow = new MeshBasicMaterial({ color: 11925962 });
+    function put(g, geo, mat, x = 0, y = 0, z = 0) {
+      const o = new Mesh(geo, mat);
+      o.position.set(x, y, z);
+      g.add(o);
+      return o;
+    }
+    const box = (g, w, h, d, m, x, y, z) => put(g, new BoxGeometry(w, h, d), m, x, y, z);
+    const blocks = [new SphereGeometry(0.39, 40, 32), new BoxGeometry(0.7, 0.7, 0.7), new TorusGeometry(0.32, 0.12, 32, 64)];
+    const frames = blocks.map((geo, i) => {
+      const g = new Group();
+      frame.add(g);
+      const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(1.03, 1.03, 1.03)), new LineBasicMaterial({ color: 12910555, transparent: true, opacity: 0.78 }));
+      g.add(outline);
+      const part = put(g, geo, [metal, ivory, metal][i]);
+      return { g, part, outline };
+    });
+    const device = (w, h, kind) => {
+      const g = new Group();
+      web.add(g);
+      box(g, w + 0.08, h + 0.08, 0.075, ivory, 0, 0, 0);
+      box(g, w + 0.045, h + 0.045, 0.035, dark, 0, 0, 0.045);
+      const screen = document.createElement("canvas");
+      screen.width = 720;
+      screen.height = Math.round(720 * h / w);
+      const ctx = screen.getContext("2d"), H = screen.height;
+      const grad = ctx.createRadialGradient(520, H * 0.46, 0, 470, H * 0.5, 590);
+      grad.addColorStop(0, "#749a80");
+      grad.addColorStop(0.55, "#233e32");
+      grad.addColorStop(1, "#0b1512");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 720, H);
+      ctx.fillStyle = "#e9efda";
+      ctx.font = "600 " + (kind === 2 ? 49 : 26) + "px Segoe UI";
+      ctx.fillText("HandCode", 40, 65);
+      ctx.font = "500 " + (kind === 2 ? 108 : 66) + "px Segoe UI";
+      ctx.fillText("Hand", 40, H * 0.49);
+      ctx.fillText("Code", 40, H * 0.49 + (kind === 2 ? 118 : 74));
+      ctx.strokeStyle = "#a6dab5";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 17; i++) {
+        ctx.beginPath();
+        ctx.ellipse(620, H * 0.53, 106 + i * 5, 142 + i * 6, 0.2 + i * 0.053, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const map = new CanvasTexture(screen);
+      map.colorSpace = SRGBColorSpace;
+      put(g, new PlaneGeometry(w, h), new MeshBasicMaterial({ map, toneMapped: false }), 0, 0, 0.065);
+      if (kind === 0) {
+        const deck = new Group();
+        g.add(deck);
+        deck.position.y = -h / 2;
+        deck.rotation.x = 0.08;
+        box(deck, w + 0.16, 0.07, 1.35, ivory, 0, -0.034, 0.69);
+        box(deck, w * 0.88, 0.016, 0.67, dark, 0, 0.01, 0.41);
+        for (let k = 1; k < 5; k++) box(deck, w * 0.88, 0.01, 0.012, metal, 0, 0.022, 0.074 + k * 0.135);
+        box(deck, 0.74, 0.015, 0.4, metal, 0, 0.01, 1.04);
+      }
+      return g;
+    };
+    const devices = [device(2.36, 1.48, 0), device(0.91, 1.27, 1), device(0.57, 1.17, 2)];
+    const balls = [], pins = [];
+    const lineMaterial = new LineBasicMaterial({ color: 12709590, transparent: true, opacity: 0.56 });
+    function connect(g, a, b) {
+      g.add(new Line(new BufferGeometry().setFromPoints([a.position, b.position]), lineMaterial));
+    }
+    for (let i = 0; i < 32; i++) {
+      const v = new Vector3().setFromSphericalCoords(1.35, Math.acos(1 - 2 * (i + 0.5) / 32), i * 2.39996);
+      const b = put(network, new SphereGeometry(i % 4 ? 0.066 : 0.112, 24, 16), i % 4 ? metal : ivory, ...v.toArray());
+      for (const a of balls) if (a.position.distanceTo(v) < 1.01) connect(network, a, b);
+      balls.push(b);
+    }
+    const core = put(hub, geometry, metal);
+    core.scale.setScalar(0.45);
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7, r = i % 2 ? 1.38 : 1.65;
+      const node = put(hub, new SphereGeometry(0.084, 24, 18), ivory, r * Math.cos(a), r * Math.sin(a), 0.34 * Math.sin(a * 3));
+      connect(hub, core, node);
+      pins.push(node);
+    }
+    function fit(p, time) {
+      frame.rotation.set(0.22, 0.18 + 0.26 * Math.sin(p * 3), -0.23);
+      frames.forEach(({ g, part, outline }, i) => {
+        const t2 = MathUtils.smoothstep(p, 0.48 + i * 0.052, 0.87 + i * 0.052);
+        g.position.set((i - 1) * (1.07 + 0.14 * t2), (i === 1 ? 0.33 : -0.31) * t2, 0);
+        outline.scale.set(0.72 + t2 * 0.34, 0.64 + t2 * 0.42, 1);
+        part.position.set(0, (1 - t2) * (i === 1 ? -1 : 1), 1.7 * (1 - t2));
+        part.rotation.set(0.12 + 0.4 * (1 - t2), time * 0.23, Math.PI * (1 - t2));
+      });
+    }
+    function devicesAt(p) {
+      devices.forEach((o, i) => {
+        const q = MathUtils.smoothstep(p, 0.24 + 0.044 * i, 0.48);
+        o.position.set([-0.21, -1.1, 1.02][i] * q, [0.17, -0.08, -0.35][i] + (1 - q) * (i - 1), [0, 0.64, 0.86][i]);
+        o.rotation.set(0.16, [-0.22, 0.34, -0.38][i] + (1 - q) * 1.4 + (p - 0.5) * 1.5, [-0.04, 0.09, -0.05][i]);
+      });
+    }
+    function nodes(time, p) {
+      network.rotation.set(0.25 + 0.1 * Math.sin(time * 0.46), time * 0.23 + p * 5, -0.18);
+      balls.forEach((b, i) => b.scale.setScalar(0.95 + 0.29 * Math.sin(time * 2 + i * 1.3)));
+    }
+    function highlight(index, time) {
+      hub.rotation.set(0.19, 0.16 * Math.sin(time * 0.5), -0.08);
+      pins.forEach((node, i) => {
+        node.material = i === index ? glow : ivory;
+        node.scale.setScalar(i === index ? 2.1 + 0.3 * Math.sin(time * 3) : 1);
+      });
+      core.rotation.y = 0.48 * Math.sin(time * 0.45);
+    }
+    return { frame, web, network, hub, fit, devicesAt, nodes, highlight };
   }
 
   // landing-src/studies.js
@@ -24131,7 +24590,7 @@ void main() {
   var render;
   var t = (es, en) => typeof window !== "undefined" && window.hcI18n ? window.hcI18n.t(es, en) : document.documentElement.lang === "en" ? en : es;
   function updatePause() {
-    pause.textContent = paused ? t("Reanudar \u25B6", "Resume \u25B6") : t("Pausar \u2161", "Pause \u2161");
+    pause.textContent = paused ? t("Reanudar", "Resume") : t("Pausar", "Pause");
     pause.setAttribute("aria-pressed", String(paused));
   }
   updatePause();
@@ -24230,14 +24689,21 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
     const chapters = slots.map((slot) => slot.closest("section"));
     const pages = slots.map((slot) => slot.closest(".chapter"));
     const { cube, studio: study, assemble, drawMark } = createStudies(scene, geometry, material, shape);
+    const art = makeObjects(scene, geometry, material);
+    let selected = 0;
+    document.addEventListener("feature", (e) => {
+      selected = e.detail;
+      render?.();
+    });
     const clamp2 = (x) => Math.max(0, Math.min(1, x));
     const ease = (x) => MathUtils.smoothstep(x, 0, 1);
     const journey = document.querySelector(".journey");
     const visibleHeight = 16 * Math.tan(17 * Math.PI / 180);
     render = () => {
-      const mobile = width <= 700, still = paused || reduce.matches;
+      const mobile = width <= 800, still = paused || reduce.matches;
       const p = still ? Math.round(target) : progress, turn = ease((p - 0.22) / 0.56);
       const unit = visibleHeight / height;
+      const natural = innerHeight < 664 || innerWidth < 355;
       const outgoing = ease((p - 0.24) / 0.25), incoming = ease((p - 0.51) / 0.25);
       first.style.opacity = 1 - outgoing;
       first.style.visibility = outgoing === 1 ? "hidden" : "visible";
@@ -24245,14 +24711,28 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
       second.style.opacity = incoming;
       second.style.visibility = incoming === 0 ? "hidden" : "visible";
       second.style.transform = "translateX(" + 6 * (1 - incoming) + "%)";
+      if (natural) {
+        first.style.cssText = second.style.cssText = "";
+      }
       const sequence = document.body.classList.contains("sequence");
       const exit = sequence ? 1 - Number(document.querySelector(".stage").style.opacity || 1) : clamp2(-document.querySelector(".stage").getBoundingClientRect().top / height);
-      logo.position.set(mobile ? 0 : width * unit * 0.22 * (1 - 2 * turn), (mobile ? -0.85 : 0) + exit * visibleHeight, 0);
+      logo.position.set(mobile ? 0 : width * unit * 0.22 * (1 - 2 * turn), (mobile ? -1.39 : 0) + exit * visibleHeight, 0);
       logo.rotation.set(0.12 + my * 0.12, 0.25 + turn * Math.PI * 1.72 + mx * 0.18 + exit * 2, Math.sin(time * 0.6) * 0.025);
-      logo.scale.setScalar(Math.min(mobile ? 0.68 : 1.1, width * unit * (mobile ? 0.24 : 0.14)) * (1 + Math.sin(p * Math.PI) * 0.28) * (1 - 0.7 * exit));
-      logo.visible = exit < 0.8;
+      logo.scale.setScalar(Math.min(mobile ? 0.52 : 1.1, width * unit * (mobile ? 0.24 : 0.14)) * (1 + Math.sin(p * Math.PI) * 0.28) * (1 - 0.7 * exit));
+      const revealGrid = ease((p - 0.26) / 0.32);
+      logo.scale.multiplyScalar(1 - revealGrid);
+      logo.visible = exit < 0.8 && revealGrid < 1;
+      art.frame.visible = revealGrid > 0 && exit < 1;
+      art.frame.position.copy(logo.position);
+      art.frame.scale.setScalar(Math.min(0.88, width * unit * (mobile ? 0.19 : 0.115)) * revealGrid * (1 - exit));
+      art.fit(still ? 1 : Math.min(1, p / 0.84), time);
+      if (natural) {
+        logo.visible = false;
+        art.frame.visible = false;
+      }
       let chapter = 0;
-      const objects = [cube, study, null, logo];
+      const objects = [cube, art.hub, study, null, logo];
+      art.web.visible = art.network.visible = false;
       slots.forEach((slot, i) => {
         const rect = slot.getBoundingClientRect();
         const y = rect.top + rect.height / 2;
@@ -24260,27 +24740,36 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
         const reveal = Number(chapters[i].dataset.reveal ?? 1);
         const top = pages[i].getBoundingClientRect().top;
         chapter += ease((height - top) / (0.82 * height));
-        if (i === 2) return;
+        if (i === 3) return;
         if (rect.bottom < 0 || rect.top > height || reveal === 0) {
-          if (i !== 3) objects[i].visible = false;
+          if (i !== 4) objects[i].visible = false;
           return;
         }
         const object = objects[i];
         object.visible = true;
         const entry = still ? 1 : ease((0.68 - Math.abs(travel)) / 0.42);
         object.position.set((rect.left + rect.width / 2 - width / 2) * unit, travel * visibleHeight, 0);
-        object.scale.setScalar(Math.min(rect.width, rect.height) * unit * [0.24, 0.25, 0.225, 0.29][i] * (0.52 + 0.48 * entry));
-        if (i < 2) {
+        object.scale.setScalar(Math.min(rect.width, rect.height) * unit * [0.24, 0.23, 0.25, 0.225, 0.28][i] * (0.52 + 0.48 * entry));
+        if (i === 0 || i === 2) {
           const hold = chapters[i].parentElement.offsetHeight - chapters[i].offsetHeight;
-          const progress2 = clamp2((0.25 * height - top) / (0.25 * height + hold));
+          const f = clamp2(-top / Math.max(1, hold));
           if (i === 0) {
-            const departure = still ? 0 : ease((progress2 - 0.79) / 0.21);
-            assemble(still ? 0.76 : progress2, departure);
-            cube.scale.multiplyScalar(1 - departure);
-            cube.position.y += departure * rect.height * unit * 0.22;
-          } else {
-            drawMark(still ? 0.84 : progress2);
+            const index = still ? 0 : Math.round(f * 2);
+            const model = [cube, art.web, art.network][index];
+            cube.visible = index === 0;
+            model.visible = true;
+            model.position.copy(cube.position);
+            model.scale.copy(cube.scale);
+            const change = still ? 1 : 1 - ease((Math.abs(f * 2 - index) - 0.08) / 0.42);
+            model.scale.multiplyScalar(change * reveal);
+            if (index === 0) assemble(still ? 0.76 : 0.76 * ease((height - top) / (height * 0.99)), 0);
+            if (index === 1) art.devicesAt(f);
+            if (index === 2) art.nodes(time, f);
+            return;
           }
+          drawMark(still ? 0.84 : 0.13 + 0.71 * f);
+        } else if (i === 1) {
+          art.highlight(selected, time);
         } else {
           const hold = pages[i].offsetHeight - chapters[i].offsetHeight;
           const overflow = Math.max(0, chapters[i].offsetHeight - height);
@@ -24288,7 +24777,7 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
           object.rotation.set(0.14, 0.25 + rotation * 2 * Math.PI + (1 - reveal) * 1.1, 0);
         }
         object.scale.multiplyScalar(reveal);
-        object.rotation.z += (1 - reveal) * (i === 0 ? 0.85 : -0.55);
+        if (i !== 2) object.rotation.z = (1 - reveal) * (i === 0 ? 0.85 : -0.55);
       });
       const uniforms = backgroundMaterial.uniforms;
       uniforms.chapter.value = still ? Math.round(chapter) : chapter;

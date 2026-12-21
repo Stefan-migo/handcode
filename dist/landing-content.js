@@ -21,11 +21,18 @@ const output=document.querySelector('#brief-output');
 let summary='';
 function buildSummary(){
   const data=new FormData(form);
+  const choices=['intent','service'].map(k=>form.elements?.[k]?.selectedOptions[0]?.textContent).filter(Boolean);
+  const company=data.get('company')?.trim(),budget=data.get('budget')?.trim();
+  const extras=[...choices,company&&t('Empresa o proyecto: ','Company or project: ')+company,
+    budget&&t('Presupuesto: ','Budget: ')+budget].filter(Boolean);
   const name=data.get('name').trim(),email=data.get('email').trim(),need=data.get('need').trim();
   summary=t(
     `Proyecto para HandCode\n\nNombre: ${name}\nCorreo: ${email}\n\nQué quiero construir o mejorar\n${need}`,
     `Project for HandCode\n\nName: ${name}\nEmail: ${email}\n\nWhat I want to build or improve\n${need}`
   );
+  if(extras.length)summary+='\n\n'+extras.join('\n');
+  const draft=document.querySelector('.mail');
+  if(draft)draft.href='mailto:info.handcode@gmail.com?subject='+encodeURIComponent('HandCode · '+choices.join(' / '))+'&body='+encodeURIComponent(summary);
   output.textContent=summary;
 }
 form.addEventListener('submit',e=>{

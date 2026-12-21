@@ -1,7 +1,8 @@
 (()=>{
-  const NOMINAL=['hero1','hero2','services','studio','projects','contact'];
+  const cap=document.querySelector('#capacidades');
+  const NOMINAL=cap?['hero1','hero2','services','web','ia','capabilities','studio','proposal','build','launch','support','projects','contact']:['hero1','hero2','services','studio','projects','contact'];
   const HASH_KEYS={
-    inicio:'hero1',forma:'hero2',
+    capacidades:'capabilities',web:'web',ia:'ia',propuesta:'proposal',desarrollo:'build',implementacion:'launch',soporte:'support',inicio:'hero1',forma:'hero2',
     servicios:'services',services:'services',solutions:'services',
     estudio:'studio',studio:'studio',process:'studio',
     proyectos:'projects',projects:'projects',
@@ -20,7 +21,7 @@
   const pause=document.querySelector('#pause');
   const rootEl=document.documentElement;
   let touchAction='';
-  const enabled=()=>!reduce.matches&&(!pause||pause.getAttribute('aria-pressed')!=='true');
+  const enabled=()=> (!cap||document.body.classList.contains('sequence'))&&!reduce.matches&&(!pause||pause.getAttribute('aria-pressed')!=='true');
 
   const journey=document.querySelector('.journey');
   const stage=document.querySelector('.stage');
@@ -100,6 +101,13 @@
 
     const contact=Math.round(docTop(cnt));
     const raw={hero1,hero2,services,studio,projects,contact};
+    if(cap){
+      Object.assign(raw,{
+        services:svcTop,web:svcTop+hold0*.5,ia:svcTop+hold0,
+        capabilities:docTop(cap),studio:estTop,proposal:estTop+hold1*.25,
+        build:estTop+hold1*.5,launch:estTop+hold1*.75,support:estTop+hold1
+      });
+    }
     const nextAnchors={};
     const nextOrder=[];
     let prev=-Infinity;
@@ -208,7 +216,7 @@
     const start=clock();
     // The hero cut (hero1 <-> hero2) is the validated reference pace; the rest breathe longer.
     const heroCut=sceneKey==='hero1'||sceneKey==='hero2';
-    const duration=opts.settle
+    const duration=cap&&!heroCut&&!opts.focus&&!opts.settle?clamp(distance*1.55,860,2380):opts.settle
       ? clamp(distance*1.5,480,1000)
       : opts.focus
         ? clamp(distance*1.6,1600,4200)
@@ -262,7 +270,7 @@
       if(y<=anchors.projects+2){
         if(dir>0)return;
         prevent(e);
-        if(quiet&&now>=gateAt)goTo(resolveKey('studio'));
+        if(quiet&&now>=gateAt)goTo(resolveKey(cap?'support':'studio'));
         return;
       }
       if(y>=stackEnd-2){
@@ -304,7 +312,7 @@
         const nearStart=stackFreeExists()&&y>=anchors.projects-24&&y<=anchors.projects+24;
         const nearEnd=stackFreeExists()&&y>=stackEnd-24&&y<=stackEnd+24;
         const nearContact=anchors.contact!==undefined&&y>=anchors.contact-24&&y<=anchors.contact+24;
-        if(nearStart&&dy<-24){prevent(e);touch.leave='studio';}
+        if(nearStart&&dy<-24){prevent(e);touch.leave=cap?'support':'studio';}
         else if(nearEnd&&dy>24){prevent(e);touch.leave='contact';}
         else if(nearContact&&dy<-24){prevent(e);touch.leave=stackFreeExists()?'stackEnd':'projects';}
       }
@@ -357,7 +365,7 @@
     if(inStackZone(y)){
       if(y<=anchors.projects+2&&dir<0){
         prevent(e);
-        goTo(resolveKey('studio'));
+        goTo(resolveKey(cap?'support':'studio'));
       }else if(y>=stackEnd-2&&dir>0){
         prevent(e);
         goTo('contact');
@@ -414,7 +422,10 @@
     let key=null;
     if(target.closest('.journey')){
       key=target.closest('.copy.second')?'hero2':'hero1';
-    }else if(target.closest('#servicios'))key='services';
+    }else if(cap&&target.closest('.selectors,.method'))key=hashKey(target.getAttribute('href'));
+    else if(cap&&target.closest('#servicios'))key=['services','web','ia'][Number(target.closest('article')?.dataset.offer||0)];
+    else if(cap&&target.closest('#capacidades'))key='capabilities';
+    else if(target.closest('#servicios'))key='services';
     else if(target.closest('#estudio'))key='studio';
     else if(target.closest('#proyectos'))key='projects';
     else if(target.closest('#contacto'))key='contact';
@@ -541,7 +552,7 @@
     syncTouchAction();
   }
   function onResize(){
-    const w=window.innerWidth,h=window.innerHeight;
+    const w=window.innerWidth,h=window.innerHeight;if(cap&&enabled()!==wasEnabled){syncEnabled();return;}
     if(w===lastWidth&&Math.abs(h-lastHeight)<.2*lastHeight)return;
     applyLayoutChange();
   }
@@ -580,6 +591,12 @@
   currentKey=sceneKeyAt(window.scrollY);
   if(document.body&&document.body.dataset)document.body.dataset.scene=currentKey;
   window.hcScenes={focus,state};
+  if(cap){
+    const observer=new ResizeObserver(()=>{
+      if(!animating)recomputeAnchors();
+    });
+    for(const section of [svc,cap,est,prj,cnt])observer.observe(section);
+  }
   normalizeInitial();
   syncTouchAction();
 
@@ -597,7 +614,7 @@
 
   if(typeof window.MutationObserver==='function'&&pause){
     try{
-      const observer=new window.MutationObserver(syncEnabled);
+      const observer=new window.MutationObserver(syncEnabled);if(cap)observer.observe(document.body,{attributes:true,attributeFilter:["class"]});
       if(observer&&typeof observer.observe==='function'){
         observer.observe(pause,{attributes:true,attributeFilter:['aria-pressed']});
       }

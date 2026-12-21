@@ -144,7 +144,7 @@ const element = () => ({
   scrollIntoView() {},
 });
 {
-  const keys = ['.reading-bar', 'header', '#brief', '#brief-output', '#brief-result', '#download', '#copy', '#copy-status'];
+  const keys = ['.mail', '.reading-bar', 'header', '#brief', '#brief-output', '#brief-result', '#download', '#copy', '#copy-status'];
   const elements = Object.fromEntries(keys.map((k) => [k, element()]));
   const fill = element();
   elements['.reading-bar'].querySelector = () => fill;
@@ -188,6 +188,8 @@ const element = () => ({
 
   elements['#brief'].listeners.submit({preventDefault() {}});
   assert.equal(elements['#brief-result'].hidden, false);
+  assert(elements['.mail'].href.startsWith('mailto:info.handcode@gmail.com?subject='));
+  assert(decodeURIComponent(elements['.mail'].href).includes('Gestionar turnos'));
   assert(elements['#brief-output'].textContent.startsWith('Proyecto para HandCode'));
   assert(elements['#brief-output'].textContent.includes('Gestionar turnos'));
   await elements['#copy'].listeners.click();
@@ -533,3 +535,15 @@ const element = () => ({
 }
 
 console.log('PASS: anchors + legacy anchors, asset order, i18n ES/EN, progress 0/50/100%, brief, copy and download, scene transitions');
+
+assert.equal((html.match(/data-offer="/g)??[]).length,3);
+assert.equal((html.match(/<details>/g)??[]).length,7);
+assert.equal((html.match(/<button type="button" aria-pressed="/g)??[]).length,14);
+assert(!/[↗↑↓▶]/u.test(html));
+for(const service of ['web','software','ia']){
+  const route='servicios/'+service+'/index.html';
+  assert(html.includes('href="'+route+'"'));
+  const page=await readFile(path.join(dist,route),'utf8');
+  assert(page.includes('?servicio='+service+'#contacto'));
+  assert(!/[↗↑↓▶]/u.test(page));
+}

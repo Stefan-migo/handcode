@@ -10,7 +10,7 @@
     return {title,lines:[...title.querySelectorAll('span')]};
   });
   const parts=panels.map(panel=>[...panel.querySelectorAll(
-    '.section-label,.section-heading p,.service-list article,.studio-layout p,.studio-layout a,.stack-track,.project-note,.contact-layout p,form,.sculpture'
+    '.intro p,.offer,.network,.options,.method,.section-label,.section-heading p,.service-list article,.studio-layout p,.studio-layout a,.stack-track,.project-note,.contact-layout p,form,.sculpture'
   )]);
   const smooth=(v,a,b)=>{
     const t=Math.min(1,Math.max(0,(v-a)/(b-a)));
@@ -59,7 +59,7 @@
     });
   }
   function setup(){
-    const enabled=!reduce.matches&&pause.getAttribute('aria-pressed')!=='true';
+    const enabled=!document.body.classList.contains("no-webgl")&&innerHeight>=664&&innerWidth>=355&&!reduce.matches&&pause.getAttribute('aria-pressed')!=='true';
     document.body.classList.toggle('sequence',enabled);
     if(!enabled){
       hero.inert=false;
@@ -83,7 +83,7 @@
     },80);
   });
   document.addEventListener('focusout',()=>requestAnimationFrame(paint));
-  addEventListener('resize',()=>{measure();paint()});
+  addEventListener('resize',setup);new MutationObserver(()=>{if(document.body.classList.contains('no-webgl')&&document.body.classList.contains('sequence'))setup()}).observe(document.body,{attributes:true,attributeFilter:['class']});
   new MutationObserver(setup).observe(pause,{attributes:true,attributeFilter:['aria-pressed']});
   reduce.addEventListener('change',setup);
   setup();
