@@ -486,6 +486,35 @@ const element = () => ({
   now = 22000;
   flushRaf(now);
   assert.equal(win.scrollY, 2624, 'Touch swipe lands on services');
+
+  // A swipe starting inside the stack still leaves once it reaches stackEnd.
+  scrollY = 7000;
+  now = 24000;
+  fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 500}]}));
+  scrollY = 7592;
+  tm = event({touches: [{clientX: 100, clientY: 420}]});
+  fire(windowEvents, 'touchmove', tm);
+  assert.equal(tm.defaultPrevented, true, 'Stack swipe reaching stackEnd is controlled');
+  fire(windowEvents, 'touchend', event());
+  assert.equal(api.state().animating, true, 'Stack swipe at stackEnd starts contact tween');
+  now = 25200;
+  flushRaf(now);
+  assert.equal(win.scrollY, 8480, 'Stack swipe reaches contact');
+
+  // Popstate mid-tween cancels the old tween and honors the new hash.
+  scrollY = 0;
+  now = 30000;
+  ev = event({deltaY: 120});
+  fire(windowEvents, 'wheel', ev);
+  assert.equal(api.state().animating, true);
+  now = 30500;
+  win.location.hash = '#estudio';
+  fire(windowEvents, 'popstate', event());
+  assert.equal(api.state().animating, true, 'Popstate starts tween to new hash');
+  now = 33000;
+  flushRaf(now);
+  assert.equal(win.scrollY, 5022, 'Popstate lands on studio');
+  assert.equal(api.state().scene, 'studio');
 }
 
 console.log('PASS: anchors + legacy anchors, asset order, i18n ES/EN, progress 0/50/100%, brief, copy and download, scene transitions');

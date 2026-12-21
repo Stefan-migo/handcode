@@ -270,31 +270,30 @@
     if(stop)goTo(stop.key);
   }
 
-  function edgeAt(y){
-    if(inStackZone(y))return y<=anchors.projects+2?'studio':y>=stackEnd-2?'contact':null;
-    return anchors.contact!==undefined&&y>=anchors.contact-2&&y<=anchors.contact+2?(stackFreeExists()?'stackEnd':'projects'):null;
-  }
   function onTouchStart(e){
     if(!enabled()||!e.touches||e.touches.length!==1){touch=null;return;}
-    const p=e.touches[0],y=window.scrollY;
-    touch={x:p.clientX,y:p.clientY,free:isFreeZone(y),edge:edgeAt(y),leave:null,dir:0};
+    const p=e.touches[0];
+    touch={x:p.clientX,y:p.clientY,free:isFreeZone(window.scrollY),leave:null,dir:0};
   }
   function onTouchMove(e){
     if(!enabled()||!touch||!e.touches||e.touches.length!==1)return;
     const p=e.touches[0],dy=touch.y-p.clientY,dx=touch.x-p.clientX;
     // Classify travel before canceling: taps and small drift must keep their click.
     const vertical=Math.abs(dy)>24&&Math.abs(dy)>=Math.abs(dx);
+    if(animating){if(vertical)prevent(e);return;}
     if(touch.free){
-      if(touch.leave===null&&touch.edge!==null&&vertical&&(
-        (touch.edge==='studio'&&dy<-24)||(touch.edge==='contact'&&dy>24)||
-        ((touch.edge==='stackEnd'||touch.edge==='projects')&&dy<-24))){
-        prevent(e);
-        touch.leave=touch.edge;
+      const y=window.scrollY;
+      if(touch.leave===null&&vertical){
+        const nearStart=stackFreeExists()&&y>=anchors.projects-24&&y<=anchors.projects+24;
+        const nearEnd=stackFreeExists()&&y>=stackEnd-24&&y<=stackEnd+24;
+        const nearContact=anchors.contact!==undefined&&y>=anchors.contact-24&&y<=anchors.contact+24;
+        if(nearStart&&dy<-24){prevent(e);touch.leave='studio';}
+        else if(nearEnd&&dy>24){prevent(e);touch.leave='contact';}
+        else if(nearContact&&dy<-24){prevent(e);touch.leave=stackFreeExists()?'stackEnd':'projects';}
       }
       if(touch.leave!==null)prevent(e);
       return;
     }
-    if(animating){if(vertical)prevent(e);return;}
     if(vertical||touch.dir){
       prevent(e);
       touch.dir=vertical?(dy>0?1:-1):0;
@@ -383,10 +382,11 @@
   }
 
   function onPopState(){
-    if(!enabled()||animating)return;
+    if(!enabled())return;
     const hash=window.location&&window.location.hash;
-    const key=hashKey(hash);
+    const key=hash?hashKey(hash):'hero1';
     if(!key)return;
+    if(animating)stopTween();
     goTo(resolveKey(key));
   }
 
