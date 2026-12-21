@@ -301,7 +301,7 @@ const element = () => ({
     set: (v) => { scrollY = v; },
   });
   const document = {
-    documentElement: {scrollHeight: 10360},
+    documentElement: {scrollHeight: 10360, style: {}},
     body: {dataset: {}},
     querySelector(sel) {
       return {
@@ -355,6 +355,7 @@ const element = () => ({
   assert.equal(st.stackEnd, 7592);
   assert.equal(st.maxScroll, 9560);
   assert.equal(document.body.dataset.scene, 'hero1');
+  assert.equal(document.documentElement.style.touchAction, 'none', 'Scene zones block native touch panning');
 
   // Wheel starts a slow eased tween and ignores input while animating.
   now = 0;
@@ -397,6 +398,9 @@ const element = () => ({
 
   // Free stack zone releases native wheel scrolling.
   scrollY = 6080;
+  fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 500}]}));
+  assert.equal(document.documentElement.style.touchAction, 'pan-y', 'Free stack zone keeps native vertical panning');
+  fire(windowEvents, 'touchend', event());
   now = 10000;
   let ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
@@ -440,6 +444,7 @@ const element = () => ({
   pause.setAttribute('aria-pressed', 'true');
   mutationCallback();
   assert.equal(api.state().enabled, false, 'Pause disables scene controller');
+  assert.equal(document.documentElement.style.touchAction, '', 'Pause releases native touch panning');
   scrollY = 0;
   now = 19000;
   ev = event({deltaY: 120});
@@ -451,6 +456,7 @@ const element = () => ({
   pause.setAttribute('aria-pressed', 'false');
   mutationCallback();
   assert.equal(api.state().enabled, true, 'Pause re-enable restores controller');
+  assert.equal(document.documentElement.style.touchAction, 'none', 'Re-enable guards touch panning again');
   now = 19000;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);

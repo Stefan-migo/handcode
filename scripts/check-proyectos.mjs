@@ -176,7 +176,7 @@ const createSceneHarness = () => {
     set: (value) => { scrollY = value; },
   });
   const document = {
-    documentElement: {scrollHeight: 6549.76 + 800},
+    documentElement: {scrollHeight: 6549.76 + 800, style: {}},
     body: {style: {height: '7349.76px'}},
     querySelector(selector) {
       return selector === '#pause' ? pause : null;
@@ -251,6 +251,7 @@ const storyRest = (height) => {
   state.anchors.forEach((value, i) => assert.ok(Math.abs(value - rounded[i]) < 1e-6, `Anchor ${i} matches chapter rest`));
   assert.ok(Math.abs(state.tailStart - rest[4]) < 1e-9 && Math.abs(state.tailStart - 6068.16) < 1e-6, 'Tail starts at the last chapter rest');
   assert.ok(Math.abs(state.maxScroll - dist * 4.76) < 1e-9 && Math.abs(state.maxScroll - 6549.76) < 1e-6, 'Max scroll matches full story span');
+  assert.equal(h.document.documentElement.style.touchAction, 'none', 'Scene zones block native touch panning');
 
   // Wheel starts a full eased chapter tween and ignores input while animating.
   let ev = h.event({deltaY: 120});
@@ -310,6 +311,8 @@ const storyRest = (height) => {
   assert.equal(ev.defaultPrevented, false, 'Wheel down at tailStart stays native');
   assert.equal(api.state().animating, false, 'Wheel down at tailStart starts no tween');
   h.setScrollY(rest[4] + 300);
+  h.fire(h.windowEvents, 'scroll', h.event());
+  assert.equal(h.document.documentElement.style.touchAction, 'pan-y', 'Native tail keeps vertical panning');
   h.setNow(h.getNow() + 20);
   ev = h.event({deltaY: 120});
   h.fire(h.windowEvents, 'wheel', ev);
@@ -331,6 +334,7 @@ const storyRest = (height) => {
   h.flushRaf(h.getNow());
   assert.equal(h.win.scrollY, rest[3], 'Tail wheel up lands on rest 3');
   assert.equal(api.state().chapter, 3, 'Chapter 3 after tail wheel up');
+  assert.equal(h.document.documentElement.style.touchAction, 'none', 'Touch guard returns to scene mode after the tail');
 
   // Pause text disables interception and stops an active tween; re-enabling snaps.
   h.setNow(h.getNow() + 300);
@@ -345,6 +349,7 @@ const storyRest = (height) => {
   h.fire(h.pauseEvents, 'click', h.event());
   assert.equal(api.state().enabled, false, 'Pause Animar disables interception');
   assert.equal(api.state().animating, false, 'Pause Animar stops active tween');
+  assert.equal(h.document.documentElement.style.touchAction, '', 'Pause Animar releases native touch panning');
   assert.equal(h.rafLength(), 0, 'Pause Animar leaves no animation frames');
   ev = h.event({deltaY: 120});
   h.setNow(h.getNow() + 200);
@@ -354,6 +359,7 @@ const storyRest = (height) => {
   h.pause.textContent = 'Pausar';
   h.triggerMutation();
   assert.equal(api.state().enabled, true, 'Pause Pausar re-enables interception');
+  assert.equal(h.document.documentElement.style.touchAction, 'none', 'Pause Pausar guards touch panning again');
   assert.ok(rest.some((value) => Math.abs(h.win.scrollY - value) < 1e-9), 'Re-enable snaps instantly to nearest anchor');
   h.setNow(h.getNow() + 300);
   ev = h.event({deltaY: 120});
@@ -400,6 +406,48 @@ const storyRest = (height) => {
   move = h.event({touches: [{clientX: 100, clientY: 440}]});
   h.fire(h.windowEvents, 'touchmove', move);
   assert.equal(move.defaultPrevented, false, 'Touch starting on #scrub is ignored');
+}
+
+{
+  const h = createSceneHarness();
+  const {api} = h;
+  const {list: rest} = storyRest(800);
+  h.setScrollY(rest[4]);
+
+  // From the last chapter rest, dragging down pans into the native tail one to one.
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 500}]}));
+  let move = h.event({touches: [{clientX: 100, clientY: 440}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, true, 'Tail entry drag is controlled');
+  assert.ok(Math.abs(h.win.scrollY - (rest[4] + 60)) < 1e-9, 'Tail entry drag pans one to one');
+  assert.equal(api.state().animating, false, 'Tail entry drag starts no tween');
+  assert.equal(h.document.documentElement.style.touchAction, 'pan-y', 'Tail entry opens native panning immediately');
+  move = h.event({touches: [{clientX: 100, clientY: 380}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.ok(Math.abs(h.win.scrollY - (rest[4] + 120)) < 1e-9, 'Tail entry drag keeps following the finger');
+  h.fire(h.windowEvents, 'touchend', h.event());
+  assert.equal(api.state().animating, false, 'Tail entry release starts no tween');
+
+  // Inside the tail, touches stay native (no preventDefault).
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 500}]}));
+  move = h.event({touches: [{clientX: 100, clientY: 440}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, false, 'Native tail touch is not canceled');
+  h.fire(h.windowEvents, 'touchend', h.event());
+
+  // Swiping up at the last chapter rest still tweens back one chapter.
+  h.setScrollY(rest[4]);
+  h.fire(h.windowEvents, 'scroll', h.event());
+  h.fire(h.windowEvents, 'touchstart', h.event({touches: [{clientX: 100, clientY: 420}]}));
+  move = h.event({touches: [{clientX: 100, clientY: 480}]});
+  h.fire(h.windowEvents, 'touchmove', move);
+  assert.equal(move.defaultPrevented, true, 'Tail exit swipe is controlled');
+  h.fire(h.windowEvents, 'touchend', h.event());
+  assert.equal(api.state().animating, true, 'Tail exit swipe starts tween');
+  const durTail = Math.min(6800, Math.max(3200, Math.abs(rest[4] - rest[3]) * 3.4));
+  h.setNow(durTail + 1);
+  h.flushRaf(h.getNow());
+  assert.equal(h.win.scrollY, rest[3], 'Tail exit swipe lands on rest 3');
 }
 
 {
@@ -499,12 +547,14 @@ const storyRest = (height) => {
   const {api} = h;
   h.setReduce(true);
   assert.equal(api.state().enabled, false, 'Reduced motion disables scene interception');
+  assert.equal(h.document.documentElement.style.touchAction, '', 'Reduced motion releases native touch panning');
   h.setScrollY(800);
   const ev = h.event({deltaY: 120});
   h.fire(h.windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, false, 'Reduced motion keeps native wheel');
   h.setReduce(false);
   assert.equal(api.state().enabled, true, 'Reduced motion off re-enables scene interception');
+  assert.equal(h.document.documentElement.style.touchAction, 'none', 'Reduced motion off guards touch panning again');
 }
 
 console.log('PASS: project story cards, fixed templates (pliego/sala/croma), hidden manual navigation, assets, transition wiring');
