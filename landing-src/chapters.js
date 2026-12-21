@@ -64,7 +64,9 @@
     if(!enabled){
       hero.inert=false;
       for(const node of [hero,...tracks,...panels,...headings.flatMap(h=>[h.title,...h.lines]),...parts.flat()]){
-        node.removeAttribute('style');
+        // Keep the stack controller's --steps custom property when clearing scene styles.
+        if(node.matches&&node.matches('.stack-track')){node.style.opacity='';node.style.translate='';node.style.scale='';}
+        else node.removeAttribute('style');
         delete node.dataset.reveal;
       }
     }else{measure();paint()}
@@ -74,6 +76,7 @@
   // A keyboard-focused control must stay visible even if its section is not revealed yet.
   document.addEventListener('focusin',event=>{
     paint();
+    if(window.hcScenes&&window.hcScenes.focus(event.target))return;
     setTimeout(()=>{
       if(document.activeElement===event.target)event.target.scrollIntoView({block:'nearest',behavior:'instant'});
       paint();
