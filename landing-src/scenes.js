@@ -8,7 +8,7 @@
     contacto:'contact',contact:'contact',
   };
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const easeInOutCubic=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  const smoothstep=t=>t*t*(3-2*t);
   const easeOutCubic=t=>1-Math.pow(1-t,3);
   const clock=()=>window.performance&&typeof window.performance.now==='function'
     ? window.performance.now()
@@ -194,12 +194,14 @@
     setScene(sceneKey);
     const token=++tweenToken;
     const start=clock();
-    const duration=opts.focus
-      ? 650
-      : opts.settle
-        ? clamp(distance*.9,260,620)
-        : clamp(distance/1.25,1000,2200);
-    const ease=opts.settle?easeOutCubic:easeInOutCubic;
+    // The hero cut (hero1 <-> hero2) is the validated reference pace; the rest breathe longer.
+    const heroCut=sceneKey==='hero1'||sceneKey==='hero2';
+    const duration=opts.settle
+      ? clamp(distance*1.5,480,1000)
+      : opts.focus
+        ? clamp(distance*1.6,1600,4200)
+        : clamp(distance*(heroCut?2.6:3.8),heroCut?2400:3000,9600);
+    const ease=opts.settle?easeOutCubic:smoothstep;
     if(typeof window.requestAnimationFrame!=='function'){
       scrollInstant(targetY);
       animating=false;
@@ -378,7 +380,7 @@
     prevent(e);
     try{window.history.pushState(null,'',hash)}catch{}
     if(animating)stopTween();
-    goTo(resolved);
+    goTo(resolved,{focus:true});
   }
 
   function onPopState(){
@@ -387,7 +389,7 @@
     const key=hash?hashKey(hash):'hero1';
     if(!key)return;
     if(animating)stopTween();
-    goTo(resolveKey(key));
+    goTo(resolveKey(key),{focus:true});
   }
 
   function focus(target){

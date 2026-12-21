@@ -356,72 +356,81 @@ const element = () => ({
   assert.equal(st.maxScroll, 9560);
   assert.equal(document.body.dataset.scene, 'hero1');
 
-  // Wheel starts a timed tween and ignores input while animating.
+  // Wheel starts a slow eased tween and ignores input while animating.
   now = 0;
   const first = event({deltaY: 120});
   fire(windowEvents, 'wheel', first);
   assert.equal(first.defaultPrevented, true, 'Wheel at hero1 prevents native scroll');
   assert.equal(api.state().animating, true, 'Wheel starts tween');
-  now = 400;
+  now = 250;
   flushRaf(now);
+  assert(win.scrollY > 20, 'Tween is visibly moving at 10% of its duration');
+  now = 624;
+  flushRaf(now);
+  assert(win.scrollY > 100 && win.scrollY < 220, 'Flattened arc covers ~15.6% at quarter time');
   const mid = event({deltaY: 120});
   fire(windowEvents, 'wheel', mid);
   assert.equal(mid.defaultPrevented, true, 'Mid-tween wheel is prevented');
-  now = 500;
+  now = 2000;
   flushRaf(now);
-  now = 1000;
+  assert.equal(api.state().animating, true, 'Tween still runs past the previous 1.8 s duration');
+  assert(win.scrollY > 820 && win.scrollY < 900, 'Flattened arc eases out before landing');
+  now = 2700;
   flushRaf(now);
   assert.equal(win.scrollY, 960, 'Tween lands exactly on hero2');
   assert.equal(api.state().scene, 'hero2');
   assert.equal(api.state().animating, false);
   assert.equal(rafQueue.length, 0);
 
-  now = 1300;
+  now = 2900;
   const second = event({deltaY: 120});
   fire(windowEvents, 'wheel', second);
   assert.equal(second.defaultPrevented, true);
   assert.equal(api.state().animating, true);
-  now = 2700;
+  now = 5400;
+  flushRaf(now);
+  assert.equal(api.state().animating, true, 'Non-hero transitions run slower than the hero cut');
+  now = 9400;
   flushRaf(now);
   assert.equal(win.scrollY, 2624, 'Next wheel after gate lands on services');
   assert.equal(api.state().scene, 'services');
 
   // Free stack zone releases native wheel scrolling.
   scrollY = 6080;
-  now = 5000;
+  now = 10000;
   let ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, false, 'Wheel down at projects enters stack natively');
   scrollY = 7000;
-  now = 5100;
+  now = 10100;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, false, 'Wheel inside stack is native');
   assert.equal(api.state().animating, false);
 
   scrollY = 7592;
-  now = 5300;
+  now = 10300;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, true, 'Wheel down at stackEnd triggers transition');
   assert.equal(api.state().animating, true);
-  now = 6400;
+  now = 13800;
   flushRaf(now);
   assert.equal(win.scrollY, 8480, 'StackEnd wheel lands on contact');
   assert.equal(api.state().scene, 'contact');
 
-  now = 6800;
+  now = 14100;
   ev = event({deltaY: -120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, true, 'Wheel up at contact triggers transition');
   assert.equal(api.state().animating, true);
-  now = 7900;
+  now = 17600;
   flushRaf(now);
   assert.equal(win.scrollY, 7592, 'Contact wheel up lands on stackEnd');
   assert.equal(api.state().scene, 'projects');
 
   scrollY = 9000;
-  now = 8500;
+  now = 17800;
   ev = event({deltaY: -120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, false, 'Tail wheel remains native');
@@ -432,7 +441,7 @@ const element = () => ({
   mutationCallback();
   assert.equal(api.state().enabled, false, 'Pause disables scene controller');
   scrollY = 0;
-  now = 10000;
+  now = 19000;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, false, 'Paused wheel is not prevented');
@@ -442,26 +451,26 @@ const element = () => ({
   pause.setAttribute('aria-pressed', 'false');
   mutationCallback();
   assert.equal(api.state().enabled, true, 'Pause re-enable restores controller');
-  now = 10000;
+  now = 19000;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(ev.defaultPrevented, true, 'Wheel works again after re-enable');
   assert.equal(api.state().animating, true);
-  now = 11200;
+  now = 21600;
   flushRaf(now);
   assert.equal(win.scrollY, 960);
 
-  // Hash anchor clicks are intercepted and tweened.
+  // Hash anchor clicks are intercepted and tweened at the quicker focus pace.
   const anchor = {getAttribute: () => '#estudio', closest: () => anchor};
   const click = event({target: anchor, button: 0});
-  now = 12000;
+  now = 21800;
   fire(documentEvents, 'click', click);
   assert.equal(click.defaultPrevented, true, 'Anchor click is intercepted');
   assert.equal(pushed.length, 1, 'History entry pushed');
   assert.equal(pushed[0][0], null);
   assert.equal(pushed[0][1], '');
   assert.equal(pushed[0][2], '#estudio');
-  now = 14300;
+  now = 26200;
   flushRaf(now);
   assert.equal(win.scrollY, 5022, 'Anchor click lands on studio');
   assert.equal(api.state().scene, 'studio');
@@ -470,7 +479,7 @@ const element = () => ({
 
   // Touch taps keep their click (no preventDefault); a vertical swipe changes scene.
   scrollY = 960;
-  now = 20000;
+  now = 28000;
   fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 500}]}));
   let tm = event({touches: [{clientX: 102, clientY: 505}]});
   fire(windowEvents, 'touchmove', tm);
@@ -483,13 +492,13 @@ const element = () => ({
   assert.equal(tm.defaultPrevented, true, 'Vertical touch swipe is controlled');
   fire(windowEvents, 'touchend', event());
   assert.equal(api.state().animating, true, 'Touch swipe starts tween');
-  now = 22000;
+  now = 34600;
   flushRaf(now);
   assert.equal(win.scrollY, 2624, 'Touch swipe lands on services');
 
   // A swipe starting inside the stack still leaves once it reaches stackEnd.
   scrollY = 7000;
-  now = 24000;
+  now = 35000;
   fire(windowEvents, 'touchstart', event({touches: [{clientX: 100, clientY: 500}]}));
   scrollY = 7592;
   tm = event({touches: [{clientX: 100, clientY: 420}]});
@@ -497,21 +506,21 @@ const element = () => ({
   assert.equal(tm.defaultPrevented, true, 'Stack swipe reaching stackEnd is controlled');
   fire(windowEvents, 'touchend', event());
   assert.equal(api.state().animating, true, 'Stack swipe at stackEnd starts contact tween');
-  now = 25200;
+  now = 38600;
   flushRaf(now);
   assert.equal(win.scrollY, 8480, 'Stack swipe reaches contact');
 
   // Popstate mid-tween cancels the old tween and honors the new hash.
   scrollY = 0;
-  now = 30000;
+  now = 45000;
   ev = event({deltaY: 120});
   fire(windowEvents, 'wheel', ev);
   assert.equal(api.state().animating, true);
-  now = 30500;
+  now = 45500;
   win.location.hash = '#estudio';
   fire(windowEvents, 'popstate', event());
   assert.equal(api.state().animating, true, 'Popstate starts tween to new hash');
-  now = 33000;
+  now = 49900;
   flushRaf(now);
   assert.equal(win.scrollY, 5022, 'Popstate lands on studio');
   assert.equal(api.state().scene, 'studio');

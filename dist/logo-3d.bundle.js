@@ -24162,7 +24162,7 @@ void main() {
       if (!paused && !document.hidden) {
         const dt = Math.min((now - last) / 1e3, 0.05);
         time += dt;
-        progress += (target - progress) * (1 - Math.exp(-dt * 9));
+        progress += (target - progress) * (1 - Math.exp(-dt * 6));
         render();
       }
       last = now;
