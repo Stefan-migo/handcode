@@ -9,7 +9,7 @@
 .sequence .page-section h2 span{display:inline-block}
 .sequence .services-section .section-label span{display:inline}
 .sequence .page-section :is(.section-heading,.project,.contact-layout form){animation:none}
-.sequence #proyectos .section-heading{margin:4vh 0 clamp(18px,3svh,36px)}
+.sequence #proyectos .section-heading{margin:2.5vh 0 clamp(10px,1.8svh,22px)}
 .sequence #proyectos .section-heading p{margin-bottom:0}
 .sequence .page-section[aria-hidden=true]{pointer-events:none}
 @media(max-width:700px){.sequence .page-section{padding-top:128px}}

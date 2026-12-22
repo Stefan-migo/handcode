@@ -10,6 +10,7 @@
 .services-section,.projects{display:grid;grid-template-columns:1fr 1fr;column-gap:5vw;align-items:start}
 .section-label,.project-note{grid-column:1/-1}
 .services-section .section-heading,.projects .section-heading{display:block;margin:8vh 0 4vh}
+.projects .section-heading{margin-bottom:2vh}
 .section-heading>p{margin-top:24px}
 .services-section .sculpture{grid-column:2;grid-row:2/4;align-self:center}
 .service-list article{grid-template-columns:26px 1fr;gap:6px 12px;padding:22px 0}

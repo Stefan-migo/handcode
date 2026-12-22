@@ -5,7 +5,7 @@
 .projects .project-art{border-radius:clamp(14px,2vw,32px);overflow:hidden}
 .projects .project:hover .project-art{transform:none}
 .projects .training-art{background:radial-gradient(ellipse at 50% 30%,#5d7d63,#193f32 65%)}
-.stack-stage{width:min(80vw,126svh,1360px);margin:auto;padding-top:6vh}
+.stack-stage{width:min(80vw,126svh,1360px);margin:auto;padding-top:2vh}
 .stack-controls{display:none}
 .projects .project-note{text-align:center;margin:0}
 .stacked .stack-track{--dock:max(94px,17svh);height:calc(100svh - var(--dock) + var(--steps)*78svh)}
