@@ -1087,7 +1087,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   const env = await createScenesEnv();
   let t = 1000;
   const go = (deltaY, expected) => {
-    t = wheelGo(env, t, deltaY, expected) + 200;
+    t = wheelGo(env, t, deltaY, expected) + 600;
   };
   go(120, {from: 0, to: 960, scene: 'hero2', label: 'hero1→hero2'});
   go(120, {from: 960, to: 1760, scene: 'services', label: 'hero2→services'});
@@ -1111,32 +1111,32 @@ function keyGo(env, time, key, expected, extra = {}) {
   assert(env.progressTypes().filter((type) => type === 'hc-progress').length >= 2, 'hc-progress updates dispatched');
 
   // Projects deck start and free stack zone stay native.
-  t = wheelGo(env, t, 120, {label: 'projects deck down', native: true}) + 200;
+  t = wheelGo(env, t, 120, {label: 'projects deck down', native: true}) + 600;
   env.scrollNative(7600);
   env.flushTimers();
   assert.equal(env.documentElement.style.touchAction, 'pan-y', 'Free stack allows vertical panning');
-  t = wheelGo(env, t, 120, {label: 'inside stack down', native: true}) + 200;
+  t = wheelGo(env, t, 120, {label: 'inside stack down', native: true}) + 600;
   env.scrollNative(8512);
   env.flushTimers();
   assert.equal(env.lastProgress().detail.stack.current, 2, 'Stack snapshot reaches last card');
   assert.equal(env.lastProgress().detail.stack.index, 2);
-  t = wheelGo(env, t, 120, {from: 8512, to: 9400, scene: 'contact', label: 'stackEnd→contact'}) + 200;
+  t = wheelGo(env, t, 120, {from: 8512, to: 9400, scene: 'contact', label: 'stackEnd→contact'}) + 600;
 
   // Contact tail is native; contact up returns to stackEnd.
-  t = wheelGo(env, t, 120, {label: 'contact tail down', native: true}) + 200;
+  t = wheelGo(env, t, 120, {label: 'contact tail down', native: true}) + 600;
   env.scrollY = 9500;
-  t = wheelGo(env, t, 120, {label: 'contact tail deep down', native: true}) + 200;
+  t = wheelGo(env, t, 120, {label: 'contact tail deep down', native: true}) + 600;
   env.scrollY = 9400;
-  t = wheelGo(env, t, -120, {from: 9400, to: 8512, scene: 'projects', label: 'contact→stackEnd'}) + 200;
+  t = wheelGo(env, t, -120, {from: 9400, to: 8512, scene: 'projects', label: 'contact→stackEnd'}) + 600;
 
   // Stack up is native; projects up returns to the method support stop.
-  t = wheelGo(env, t, -120, {label: 'stackEnd up native', native: true}) + 200;
+  t = wheelGo(env, t, -120, {label: 'stackEnd up native', native: true}) + 600;
   env.scrollY = 7600;
-  t = wheelGo(env, t, -120, {label: 'inside stack up native', native: true}) + 200;
+  t = wheelGo(env, t, -120, {label: 'inside stack up native', native: true}) + 600;
   env.scrollY = 7000;
   env.scrollNative(7000);
   env.flushTimers();
-  t = wheelGo(env, t, -120, {from: 7000, to: 6200, scene: 'support', label: 'projects→support'}) + 200;
+  t = wheelGo(env, t, -120, {from: 7000, to: 6200, scene: 'support', label: 'projects→support'}) + 600;
 
   // Reverse all the way back to hero1.
   for (const [from, to, scene, label] of [
@@ -1185,7 +1185,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   assert.equal(env.state().scene, 'hero2');
   assert.equal(env.state().animating, false);
   assert.equal(env.rafQueue.length, 0);
-  t = end + 200;
+  t = end + 600;
   event = wheelAt(env, t, 120);
   assert.equal(event.defaultPrevented, true, 'Wheel works after landing');
   assert.equal(env.state().animating, true);
@@ -1221,12 +1221,64 @@ function keyGo(env, time, key, expected, extra = {}) {
   assert.equal(sawLanding, true, 'First stop landed while the gesture was still active');
   assert.equal(env.scrollY, env.state().anchors.hero2, 'Continuous wheel gesture stops at hero2');
   assert.equal(env.state().scene, 'hero2', 'Scene remains hero2 after the wheel stream ends');
-  env.setTime(4900);
+  env.setTime(5200);
   const fresh = env.event({deltaY: 120});
   env.fireWindow('wheel', fresh);
   assert.equal(fresh.defaultPrevented, true, 'Fresh gesture after silence is handled');
   assert.equal(env.state().animating, true, 'Fresh gesture after silence advances to the next stop');
   pass('continuous wheel gesture does not chain stops');
+}
+
+// Slow continuous wheel notches (~300 ms apart) hold the landed tab until a real pause.
+{
+  const env = await createScenesEnv({scrollY: SEVEN_ANCHORS.services});
+  assert.equal(env.state().scene, 'services');
+  env.setTime(1000);
+  env.fireWindow('wheel', env.event({deltaY: 120}));
+  assert.equal(env.state().animating, true, 'Roll starts the services→web morph');
+  let landed = false;
+  for (let ms = 1250; ms <= 4600; ms += 300) {
+    if (env.rafQueue.length) env.frame(ms);
+    const nowLanded = !env.state().animating;
+    if (nowLanded) landed = true;
+    env.setTime(ms);
+    const event = env.event({deltaY: 120});
+    env.fireWindow('wheel', event);
+    assert.equal(event.defaultPrevented, true, `Roll notch at ${ms} is prevented`);
+    assert.equal(env.state().scene, 'web', `Roll notch at ${ms} stays on web`);
+    if (nowLanded) assert.equal(env.state().animating, false, `Roll notch at ${ms} does not advance`);
+  }
+  assert.equal(landed, true, 'Morph landed while the roll continued');
+  assert.equal(env.scrollY, env.state().anchors.web, 'Roll lands on web');
+  assert.equal(env.state().scene, 'web', 'Roll stays on web after landing');
+  env.setTime(5200);
+  env.fireWindow('wheel', env.event({deltaY: 120}));
+  assert.equal(env.state().animating, true, 'Fresh gesture after pause advances from web');
+  assert.equal(env.state().scene, 'ia');
+
+  const env2 = await createScenesEnv({scrollY: SEVEN_ANCHORS.ia});
+  env2.setTime(1000);
+  env2.fireWindow('wheel', env2.event({deltaY: -120}));
+  assert.equal(env2.state().animating, true, 'Reverse roll starts the ia→web morph');
+  let landed2 = false;
+  for (let ms = 1250; ms <= 4300; ms += 300) {
+    if (env2.rafQueue.length) env2.frame(ms);
+    const nowLanded = !env2.state().animating;
+    if (nowLanded) landed2 = true;
+    env2.setTime(ms);
+    const event = env2.event({deltaY: -120});
+    env2.fireWindow('wheel', event);
+    assert.equal(event.defaultPrevented, true, `Reverse roll notch at ${ms} is prevented`);
+    assert.equal(env2.state().scene, 'web', `Reverse roll notch at ${ms} stays on web`);
+    if (nowLanded) assert.equal(env2.state().animating, false, `Reverse roll notch at ${ms} does not advance`);
+  }
+  assert.equal(landed2, true, 'Reverse morph landed while the roll continued');
+  assert.equal(env2.scrollY, env2.state().anchors.web, 'Reverse roll lands on web');
+  env2.setTime(5000);
+  env2.fireWindow('wheel', env2.event({deltaY: -120}));
+  assert.equal(env2.state().animating, true, 'Fresh reverse gesture after pause advances from web');
+  assert.equal(env2.state().scene, 'services');
+  pass('slow wheel notches hold the landed tab');
 }
 
 // Service-subscene morphs use a fixed 1100 ms; other transitions keep production timings.
@@ -1239,13 +1291,13 @@ function keyGo(env, time, key, expected, extra = {}) {
   });
   assert.equal(env.lastProgress().detail.services.index, 1, 'Morph lands with web snapshot index');
   approx(env.lastProgress().detail.services.fraction, 0.5, 'Morph lands with web snapshot fraction');
-  t += 200;
+  t += 600;
   t = wheelGo(env, t, 120, {
     from: 2460, to: 3160, scene: 'ia', label: 'morph web→ia', duration: 1100,
   });
   assert.equal(env.lastProgress().detail.services.index, 2, 'Morph lands with ia snapshot index');
   approx(env.lastProgress().detail.services.fraction, 1, 'Morph lands with ia snapshot fraction');
-  t += 200;
+  t += 600;
 
   // Non-morph services anchor → capabilities keeps clamp(distance*3.8,3000,9600).
   env.setTime(t);
@@ -1705,18 +1757,18 @@ pass('feature event, layout change, pause, reduced motion and missing sequence')
   assert.equal(env.document.body.dataset.scene, 'hero1');
   assert.equal(env.documentElement.style.touchAction, 'none');
   let t = 1000;
-  t = wheelGo(env, t, 120, {from: 0, to: 960, scene: 'hero2', label: 'six hero1→hero2'}) + 200;
-  t = wheelGo(env, t, 120, {from: 960, to: 2624, scene: 'services', label: 'six hero2→services'}) + 200;
+  t = wheelGo(env, t, 120, {from: 0, to: 960, scene: 'hero2', label: 'six hero1→hero2'}) + 600;
+  t = wheelGo(env, t, 120, {from: 960, to: 2624, scene: 'services', label: 'six hero2→services'}) + 600;
   env.scrollNative(6080);
   env.flushTimers();
-  t = wheelGo(env, t, 120, {label: 'six projects deck down native', native: true}) + 200;
+  t = wheelGo(env, t, 120, {label: 'six projects deck down native', native: true}) + 600;
   env.scrollY = 7592;
-  t = wheelGo(env, t, 120, {from: 7592, to: 8480, scene: 'contact', label: 'six stackEnd→contact'}) + 200;
-  t = wheelGo(env, t, -120, {from: 8480, to: 7592, scene: 'projects', label: 'six contact→stackEnd'}) + 200;
+  t = wheelGo(env, t, 120, {from: 7592, to: 8480, scene: 'contact', label: 'six stackEnd→contact'}) + 600;
+  t = wheelGo(env, t, -120, {from: 8480, to: 7592, scene: 'projects', label: 'six contact→stackEnd'}) + 600;
   env.scrollY = 6080;
   env.scrollNative(6080);
   env.flushTimers();
-  t = wheelGo(env, t, -120, {from: 6080, to: 5022, scene: 'studio', label: 'six projects→studio'}) + 200;
+  t = wheelGo(env, t, -120, {from: 6080, to: 5022, scene: 'studio', label: 'six projects→studio'}) + 600;
   const up = wheelAt(env, t, -120);
   assert.equal(up.defaultPrevented, true);
   pass('six-anchor compatibility mode');

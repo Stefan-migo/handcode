@@ -60,7 +60,9 @@
   let gateAt=-1e9;
   let lastWheel=-1e9;
   let wheelLocked=false;
-  const WHEEL_SILENCE=260;
+  let landAt=-1e9;
+  const LAND_HOLD=550;
+  const WHEEL_SILENCE=450;
   let touch=null;
   let selected=0;
   let snapshot=null;
@@ -306,6 +308,7 @@
     if(typeof window.requestAnimationFrame!=='function'){
       scrollInstant(targetY);
       animating=false;
+      landAt=clock();
       tweenKey=null;
       gateAt=clock()+180;
       setScene(sceneKey);
@@ -321,6 +324,7 @@
       if(t>=1){
         scrollInstant(targetY);
         animating=false;
+        landAt=clock();
         tweenKey=null;
         gateAt=clock()+180;
         setScene(sceneKey);
@@ -385,6 +389,12 @@
         wheelLocked=true;
         goTo(stackFreeExists()?'stackEnd':resolveKey('projects'));
       }
+      return;
+    }
+    if(now<landAt+LAND_HOLD){
+      // Hold the stop just reached: continued wheel events keep the gesture latched.
+      wheelLocked=true;
+      prevent(e);
       return;
     }
     prevent(e);
