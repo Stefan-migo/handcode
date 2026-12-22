@@ -68,6 +68,7 @@ const readHero=()=>{
   if(snap&&Number.isFinite(snap.hero))return clamp(snap.hero);
   return clamp(scrollY/Math.max(1,journey.offsetHeight+parseFloat(getComputedStyle(journey).marginBottom)-document.querySelector('.stage').offsetHeight));
 };
+let heroRevealed=false;
 render=()=>{
   const mobile=width<=800, still=paused||reduce.matches;
   const snap=getSnapshot();
@@ -175,6 +176,7 @@ render=()=>{
   renderer.render(backgroundScene,backgroundCamera);
   renderer.clearDepth();
   renderer.render(scene,camera);
+  if(!heroRevealed){heroRevealed=true;if(typeof window.hcHeroReady==='function')window.hcHeroReady();}
 };
 function onProgress(){
   target=readHero();
@@ -203,4 +205,4 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-}catch(error){document.body.classList.add('no-webgl');console.error(error)}
+}catch(error){document.body.classList.add('no-webgl');if(typeof window.hcHeroReady==='function')window.hcHeroReady();console.error(error)}

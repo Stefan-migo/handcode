@@ -25852,6 +25852,7 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
       if (snap && Number.isFinite(snap.hero)) return clamp2(snap.hero);
       return clamp2(scrollY / Math.max(1, journey.offsetHeight + parseFloat(getComputedStyle(journey).marginBottom) - document.querySelector(".stage").offsetHeight));
     };
+    let heroRevealed = false;
     render = () => {
       const mobile = width <= 800, still = paused || reduce.matches;
       const snap = getSnapshot();
@@ -25960,6 +25961,10 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
       renderer.render(backgroundScene, backgroundCamera);
       renderer.clearDepth();
       renderer.render(scene, camera);
+      if (!heroRevealed) {
+        heroRevealed = true;
+        if (typeof window.hcHeroReady === "function") window.hcHeroReady();
+      }
     };
     resize();
     onScroll();
@@ -25978,6 +25983,7 @@ float a=.5+.5*sin(phase);vec3 c=mix(vec3(.063,.078,.071),vec3(.098,.247,.196),a)
     requestAnimationFrame(loop);
   } catch (error) {
     document.body.classList.add("no-webgl");
+    if (typeof window.hcHeroReady === "function") window.hcHeroReady();
     console.error(error);
   }
 })();

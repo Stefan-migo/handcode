@@ -2,6 +2,7 @@
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
   const emit = (type, detail) => {
     if (!document || typeof document.dispatchEvent !== 'function') return;
     const Ctor = (typeof window !== 'undefined' && typeof window.CustomEvent === 'function')
@@ -83,6 +84,40 @@
 
   all('.faq details').forEach(details => {
     details.addEventListener('toggle', () => emit('hc-layout-change'));
+    const summary = typeof details.querySelector === 'function' ? details.querySelector('summary') : null;
+    const content = typeof details.querySelector === 'function' ? details.querySelector('p') : null;
+    if (!summary || !content || typeof details.animate !== 'function' || typeof summary.addEventListener !== 'function') return;
+    summary.addEventListener('click', event => {
+      if (reduce.matches) return;
+      event.preventDefault();
+      if (details.dataset.faqAnimating === 'true') return;
+      const opening = !details.open;
+      const startHeight = details.offsetHeight;
+      details.style.overflow = 'hidden';
+      if (opening) details.open = true;
+      const endHeight = opening ? details.offsetHeight : summary.offsetHeight;
+      details.dataset.faqAnimating = 'true';
+      const heightAnim = details.animate(
+        [{height: startHeight + 'px'}, {height: endHeight + 'px'}],
+        opening
+          ? {duration: 560, easing: 'cubic-bezier(.22,.8,.22,1)'}
+          : {duration: 460, easing: 'cubic-bezier(.4,0,.2,1)'}
+      );
+      const contentAnim = content.animate(
+        opening
+          ? [{opacity: 0, transform: 'translateY(-8px)'}, {opacity: 1, transform: 'none'}]
+          : [{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-8px)'}],
+        opening
+          ? {duration: 500, delay: 40, easing: 'cubic-bezier(.22,.8,.22,1)'}
+          : {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}
+      );
+      heightAnim.onfinish = () => {
+        if (!opening) details.open = false;
+        details.style.overflow = '';
+        try { contentAnim.cancel(); } catch {}
+        delete details.dataset.faqAnimating;
+      };
+    });
   });
 
   // Escenas 3 y 5: ofertas y método sincronizados con el snapshot de escenas.
