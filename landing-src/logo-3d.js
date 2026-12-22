@@ -1,3 +1,6 @@
+import {makeObjects} from './objects.js';
+import {createServices} from './services-3d.js';
+import {createModulo} from './motion-pieces.js';
 import {createStudies} from './studies.js';
 import * as THREE from './three.module.js';
 import {SVGLoader} from './SVGLoader.js';
@@ -6,7 +9,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const canvas=document.querySelector('#logo'),pause=document.querySelector('#pause');
 let paused=reduce.matches,render;
 const t=(es,en)=>typeof window!=='undefined'&&window.hcI18n?window.hcI18n.t(es,en):(document.documentElement.lang==='en'?en:es);
-function updatePause(){pause.textContent=paused?t('Reanudar ▶','Resume ▶'):t('Pausar Ⅱ','Pause Ⅱ');pause.setAttribute('aria-pressed',String(paused));}
+function updatePause(){pause.textContent=paused?t('Reanudar','Resume'):t('Pausar','Pause');pause.setAttribute('aria-pressed',String(paused));}
 updatePause();pause.addEventListener('click',()=>{paused=!paused;updatePause()});reduce.addEventListener('change',e=>{paused=e.matches;updatePause()});document.addEventListener('hc-language-change',updatePause);
 try{
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setClearColor(0x101412,0);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
@@ -43,15 +46,43 @@ function resize(){width=canvas.clientWidth;height=canvas.clientHeight;renderer.s
 const slots=[...document.querySelectorAll('.sculpture,.stack-track')];
 const chapters=slots.map(slot=>slot.closest('section'));
 const pages=slots.map(slot=>slot.closest('.chapter'));
-const {cube,studio:study,assemble,drawMark}=createStudies(scene,geometry,material,shape);
+const {cube,studio:study,drawMark}=createStudies(scene,geometry,material,shape);
+const art=makeObjects(scene,geometry,material);
+const modulo=createModulo();scene.add(modulo.group);
+const services=createServices(cube,material,art.ivory,()=>render?.());
+let selected=0;
+document.addEventListener('feature',e=>{
+  const raw=e&&e.detail;
+  const value=Number(raw&&typeof raw==='object'?(raw.selected??raw.index??raw.value):raw);
+  if(Number.isFinite(value))selected=Math.max(0,Math.min(13,Math.round(value)));
+  art.highlight(selected,time);
+  render?.();
+});
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>THREE.MathUtils.smoothstep(x,0,1);
 const journey=document.querySelector('.journey');
 const visibleHeight=16*Math.tan(17*Math.PI/180);
+const getSnapshot=()=>window.hcScenes&&window.hcScenes.snapshot;
+const readHero=()=>{
+  const snap=getSnapshot();
+  if(snap&&Number.isFinite(snap.hero))return clamp(snap.hero);
+  return clamp(scrollY/Math.max(1,journey.offsetHeight+parseFloat(getComputedStyle(journey).marginBottom)-document.querySelector('.stage').offsetHeight));
+};
 render=()=>{
-  const mobile=width<=700, still=paused||reduce.matches;
+  const mobile=width<=800, still=paused||reduce.matches;
+  const snap=getSnapshot();
+  const snapChapters=snap&&Array.isArray(snap.chapters)?snap.chapters:null;
+  const snapProgressOf=(page,index)=>{
+    if(!snapChapters)return null;
+    let entry=null;
+    if(page&&page.id)entry=snapChapters.find(c=>c&&c.id===page.id)||null;
+    if(!entry)entry=snapChapters[index]||null;
+    return entry&&Number.isFinite(entry.progress)?clamp(entry.progress):null;
+  };
   const p=still?Math.round(target):progress, turn=ease((p-.22)/.56);
   const unit=visibleHeight/height;
+  const natural=innerHeight<664||innerWidth<355;
+
   const outgoing=ease((p-.24)/.25),incoming=ease((p-.51)/.25);
   first.style.opacity=1-outgoing;
   first.style.visibility=outgoing===1?'hidden':'visible';
@@ -59,42 +90,72 @@ render=()=>{
   second.style.opacity=incoming;
   second.style.visibility=incoming===0?'hidden':'visible';
   second.style.transform='translateX('+(6*(1-incoming))+'%)';
+  if(natural){
+    first.style.cssText=second.style.cssText='';
+  }
   const sequence=document.body.classList.contains('sequence');
-  const exit=sequence?1-Number(document.querySelector('.stage').style.opacity||1):clamp(-document.querySelector('.stage').getBoundingClientRect().top/height);
-  logo.position.set(mobile?0:width*unit*.22*(1-2*turn), (mobile?-.85:0)+exit*visibleHeight,0);
+  let exit;
+  if(sequence){
+    const p0=snapProgressOf(pages[0],0);
+    exit=p0!==null?ease((p0-.26)/.16):1-Number(document.querySelector('.stage').style.opacity||1);
+  }else{
+    exit=clamp(-document.querySelector('.stage').getBoundingClientRect().top/height);
+  }
+  logo.position.set(mobile?0:width*unit*.22*(1-2*turn), (mobile?-1.39:0)+exit*visibleHeight,0);
   logo.rotation.set(.12+my*.12,.25+turn*Math.PI*1.72+mx*.18+exit*2,Math.sin(time*.6)*.025);
-  logo.scale.setScalar(Math.min(mobile?.68:1.1,width*unit*(mobile?.24:.14))*(1+Math.sin(p*Math.PI)*.28)*(1-.7*exit));
-  logo.visible=exit<.8;
+  logo.scale.setScalar(Math.min(mobile?.52:1.1,width*unit*(mobile?.24:.14))*(1+Math.sin(p*Math.PI)*.28)*(1-.7*exit));
+  const revealGrid=ease((p-.26)/.32);
+  logo.scale.multiplyScalar(1-revealGrid);
+  logo.visible=exit<.8&&revealGrid<1;
+  art.frame.visible=revealGrid>0&&exit<1;
+  art.frame.position.copy(logo.position);
+  art.frame.scale.setScalar(Math.min(.88,width*unit*(mobile?.19:.115))*revealGrid*(1-exit));
+  art.fit(still?1:Math.min(1,p/.84),time,still);
+  if(natural){logo.visible=false;art.frame.visible=false;}
   let chapter=0;
-  const objects=[cube,study,null,logo];
+  modulo.group.visible=false;
+  const objects=[cube,art.hub,study,null,logo];
   slots.forEach((slot,i)=>{
     const rect=slot.getBoundingClientRect();
     const y=rect.top+rect.height/2;
     const travel=(height/2-y)/height;
     const reveal=Number(chapters[i].dataset.reveal??1);
-    const top=pages[i].getBoundingClientRect().top;
-    chapter+=ease((height-top)/(.82*height));
-    if(i===2)return;
+    const page=pages[i];
+    const top=page.getBoundingClientRect().top;
+    const snapChapter=snapProgressOf(page,i);
+    chapter+=ease(snapChapter!==null?snapChapter/.82:(height-top)/(.82*height));
+    if(i===3)return;
     if(rect.bottom<0||rect.top>height||reveal===0){
-      if(i!==3)objects[i].visible=false;
+      if(i!==4)objects[i].visible=false;
       return;
     }
     const object=objects[i];
     object.visible=true;
     const entry=still?1:ease((.68-Math.abs(travel))/.42);
     object.position.set((rect.left+rect.width/2-width/2)*unit,travel*visibleHeight,0);
-    object.scale.setScalar(Math.min(rect.width,rect.height)*unit*[.24,.25,.225,.29][i]*(.52+.48*entry));
-    if(i<2){
+    object.scale.setScalar(Math.min(rect.width,rect.height)*unit*[.24,.23,.25,.225,.28][i]*(.52+.48*entry));
+    if(i===0||i===2){
       const hold=chapters[i].parentElement.offsetHeight-chapters[i].offsetHeight;
-      const progress=clamp((.25*height-top)/(.25*height+hold));
+      const fallbackF=clamp(-top/Math.max(1,hold));
+      const detail=i===0?(snap&&snap.services):(snap&&snap.methods);
+      const f=detail&&Number.isFinite(detail.fraction)?clamp(detail.fraction):fallbackF;
       if(i===0){
-        const departure=still?0:ease((progress-.79)/.21);
-        assemble(still?.76:progress,departure);
-        cube.scale.multiplyScalar(1-departure);
-        cube.position.y+=departure*rect.height*unit*.22;
-      }else{
-        drawMark(still?.84:progress);
+        const prog=still?Math.round(f*2):f*2;
+        cube.scale.multiplyScalar(reveal);
+        const modFade=1-ease((prog-.08)/.26);
+        if(modFade>.001){
+          modulo.group.visible=true;
+          modulo.group.position.copy(cube.position);
+          modulo.group.scale.copy(cube.scale).multiplyScalar((mobile?1.19:1)*(1+.09*Math.sin(Math.PI*prog/2)));
+          modulo.material.opacity=modFade;
+          modulo.draw(still?4.6:time);
+        }
+        services(prog,time,mobile);
+        return;
       }
+      drawMark(still?.84:.13+.71*f);
+    }else if(i===1){
+      art.highlight(selected,time);
     }else{
       // Give taller forms their natural scroll before the final turn.
       const hold=pages[i].offsetHeight-chapters[i].offsetHeight;
@@ -103,7 +164,7 @@ render=()=>{
       object.rotation.set(.14,.25+rotation*2*Math.PI+(1-reveal)*1.1,0);
     }
     object.scale.multiplyScalar(reveal);
-    object.rotation.z+=(1-reveal)*(i===0?.85:-.55);
+    if(i!==2)object.rotation.z=(1-reveal)*(i===0?.85:-.55);
   });
   const uniforms=backgroundMaterial.uniforms;
   uniforms.chapter.value=still?Math.round(chapter):chapter;
@@ -115,13 +176,19 @@ render=()=>{
   renderer.clearDepth();
   renderer.render(scene,camera);
 };
-function onScroll(){
-  target=clamp(scrollY/Math.max(1,journey.offsetHeight+parseFloat(getComputedStyle(journey).marginBottom)-document.querySelector('.stage').offsetHeight));
-  if(paused||reduce.matches){progress=target;render()}
+function onProgress(){
+  target=readHero();
+  const snap=getSnapshot();
+  if(snap&&snap.capabilities&&Number.isFinite(snap.capabilities.selected)){
+    selected=Math.max(0,Math.min(13,Math.round(snap.capabilities.selected)));
+  }
+  if(paused||reduce.matches){progress=target;render?.()}
 }
+function onScroll(){onProgress()}
 resize();onScroll();
 addEventListener('resize',()=>{resize();onScroll()});
 addEventListener('scroll',onScroll,{passive:true});
+document.addEventListener('hc-progress',onProgress);
 addEventListener('pointermove',e=>{
   if(!paused){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5}
 },{passive:true});
@@ -137,4 +204,3 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 }catch(error){document.body.classList.add('no-webgl');console.error(error)}
-

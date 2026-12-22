@@ -5,53 +5,30 @@
 .sequence .chapter:last-child{padding-bottom:0;margin-bottom:0}
 .sequence .chapter> :first-child{position:sticky;top:var(--pin)}
 .sequence .page-section{padding-top:max(108px,12vh);pointer-events:auto}
-/* Keep the entrance on the browser's scroll timeline, including fast wheel input. */
-@supports (animation-timeline:view()) and (animation-range:entry 0% entry 100%){
-  .sequence .chapter{view-timeline-name:--chapter}
-  .sequence .chapter> :first-child{
-    animation:chapter-entry linear both;
-    animation-timeline:--chapter;
-    animation-range:entry 0% entry 100%;
-  }
-  @keyframes chapter-entry{from{translate:0 -100vh}to{translate:0 0}}
-}
 .sequence .page-section h2{width:fit-content;transform-origin:center}
 .sequence .page-section h2 span{display:inline-block}
 .sequence .services-section .section-label span{display:inline}
-.sequence .page-section :is(.section-heading,.service-list article,.studio-layout>div:last-child,.project,.contact-layout form){animation:none}
+.sequence .page-section :is(.section-heading,.project,.contact-layout form){animation:none}
 .sequence #proyectos .section-heading{margin:4vh 0 clamp(18px,3svh,36px)}
 .sequence #proyectos .section-heading p{margin-bottom:0}
 .sequence .page-section[aria-hidden=true]{pointer-events:none}
 @media(max-width:700px){.sequence .page-section{padding-top:128px}}
 
 /* Pinned scenes hand scrolling back to taller content after the animation. */
-.sequence:not(.no-webgl) .service-track::after{content:"";display:block;height:150svh}
-.sequence:not(.no-webgl) .studio-track::after{content:"";display:block;height:190svh}
-.sequence:not(.no-webgl) #contacto::after{content:"";display:block;height:85svh}
+.sequence:not(.no-webgl) .service-track::after{content:"";display:block;height:210svh}
+.sequence:not(.no-webgl) .studio-track::after{content:"";display:block;height:270svh}
 .sequence .contact-section{padding-bottom:5svh}
 .sequence .contact-layout{margin-top:4svh}
 .sequence .contact-layout .sculpture{height:min(30vw,30svh)}
 .sequence .studio-section{position:sticky;top:0;padding-bottom:4svh}
-.sequence .studio-layout{margin-top:5svh}
 .sequence .services-section{position:sticky;top:0;padding-bottom:4svh;align-content:center}
 .sequence .services-section .section-heading{margin:3svh 0}
 .sequence .services-section h2{font-size:clamp(40px,min(5.5vw,8svh),82px)}
 .sequence .services-section .section-heading p{margin:1.6svh 0 0}
-.sequence .service-list article{padding:1.6svh 0;row-gap:4px}
-.sequence .service-list h3{font-size:clamp(22px,min(2.5vw,3.6svh),36px);line-height:1.15}
-.sequence .service-list p{margin:0}
 @media(max-width:700px){
   .sequence .contact-layout .sculpture{height:24svh;margin:1svh 0}
   .sequence .studio-section{padding-block:114px 26px}
-  .sequence .studio-layout{margin-top:1svh;gap:1svh}
-  .sequence .studio-layout .sculpture{height:clamp(170px,31svh,320px);margin:0}
-  .sequence .studio-layout h2{font-size:clamp(36px,5.3svh,48px)}
-  .sequence .studio-layout p{margin:1.5svh 0 0}
-  .sequence .studio-layout .text-link{margin-top:1svh}
   .sequence .services-section{padding-block:115px 24px}
   .sequence .services-section .section-heading{margin:2svh 0 0}
   .sequence .services-section .sculpture{height:clamp(152px,23svh,280px);margin:1.5svh 0}
-  .sequence .service-list article{padding:1.2svh 0}
-  .sequence .service-list h3{font-size:20px}
-  .sequence .service-list p{line-height:1.35}
 }

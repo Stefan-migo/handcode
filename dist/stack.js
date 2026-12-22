@@ -10,7 +10,17 @@
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const pause=document.querySelector('#pause');
   const paused=()=>pause.getAttribute('aria-pressed')==='true';
+  const isStacked=()=>document.body.classList.contains('sequence')
+    &&!document.body.classList.contains('no-webgl')
+    &&!reduce.matches;
   const last=cards.length-1;
+  const stackSnapshot=()=>{
+    const snap=window.hcScenes&&window.hcScenes.snapshot;
+    const stack=snap&&snap.stack;
+    return stack&&Number.isFinite(stack.raw)&&Number.isFinite(stack.current)&&Number.isFinite(stack.index)
+      ? stack
+      : null;
+  };
   track.style.setProperty('--steps',last);
   const range=()=>track.offsetHeight-stage.offsetHeight;
   const digits=n=>String(n).padStart(2,'0');
@@ -23,7 +33,7 @@
     const art=card.querySelector('.project-art');
     const cover=art&&art.querySelector('img');
     if(!href||!art||!cover)return;
-    if(reduce.matches||typeof art.animate!=='function')return;
+    if(reduce.matches||!isStacked()||typeof art.animate!=='function')return;
     event.preventDefault();
     leaving=true;
     const rect=art.getBoundingClientRect(),radius=getComputedStyle(art).borderRadius;
@@ -69,7 +79,13 @@
     button.type='button';
     button.setAttribute('aria-label',t('Ver ','View ')+card.querySelector('h3').textContent);
     button.append(art.cloneNode(true));
-    button.onclick=()=>window.scrollTo({top:scrollY+start()+range()*(i/last),behavior:paused()?'instant':'smooth'});
+    button.onclick=()=>{
+      const snap=stackSnapshot();
+      const top=snap&&Number.isFinite(snap.start)&&Number.isFinite(snap.end)
+        ? snap.start+(snap.end-snap.start)*(i/last)
+        : scrollY+start()+range()*(i/last);
+      window.scrollTo({top,behavior:paused()?'instant':'smooth'});
+    };
     controls.insertBefore(button,count);
   });
   const buttons=[...controls.querySelectorAll('button')];
@@ -80,12 +96,13 @@
   const clamp=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>clamp(x)**2*(3-2*clamp(x));
   function paint(){
-    if(reduce.matches)return;
+    if(!isStacked())return;
     const still=paused();
     const entry=still?1:1-chapter.getBoundingClientRect().top/innerHeight;
-    const raw=clamp(-start()/range())*last;
-    const current=Math.round(raw);
-    const index=Math.floor(raw);
+    const snap=stackSnapshot();
+    const raw=snap?clamp(snap.raw):clamp(-start()/range())*last;
+    const current=snap?snap.current:Math.round(raw);
+    const index=snap?snap.index:Math.floor(raw);
     const pos=still?current:index+smooth((raw-index-.28)/.44);
     cards.forEach((card,i)=>{
       // The farthest card unfolds first. Each link stays on its own plane.
@@ -108,15 +125,19 @@
     active=current;
   }
   function setup(){
-    section.classList.toggle('stacked',!reduce.matches);
+    const stacked=isStacked();
+    section.classList.toggle('stacked',stacked);
     active=-1;
     cards.forEach(card=>{card.removeAttribute('style');card.inert=false});
-
     paint();
   }
   reduce.addEventListener('change',setup);
   pause.addEventListener('click',paint);
   addEventListener('scroll',paint,{passive:true});
   addEventListener('resize',paint);
+  document.addEventListener('hc-progress',paint);
+  if(typeof window.MutationObserver==='function'){
+    new window.MutationObserver(()=>setup()).observe(document.body,{attributes:true,attributeFilter:['class']});
+  }
   setup();
 })();

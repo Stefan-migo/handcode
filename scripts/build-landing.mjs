@@ -1,7 +1,9 @@
 import {build} from 'esbuild';
-import {copyFile, mkdir} from 'node:fs/promises';
+import {cp, copyFile, mkdir} from 'node:fs/promises';
 
 const copies = [
+  ['landing-src/siete.css','dist/siete.css'],
+  ['landing-src/siete.js','dist/siete.js'],
   ['landing-src/index.html', 'dist/index.html'],
   ['landing-src/logo-3d.css', 'dist/logo-3d.css'],
   ['landing-src/landing-full.css', 'dist/landing-full.css'],
@@ -25,6 +27,7 @@ await build({
   outfile: 'dist/logo-3d.bundle.js',
   bundle: true,
   format: 'iife',
-  loader: {'.svg': 'text'},
+  loader: {'.svg': 'text', '.jpg': 'dataurl'},
 });
+await cp('landing-src/servicios','dist/servicios',{recursive:true});
 console.log('Built HandCode landing.');

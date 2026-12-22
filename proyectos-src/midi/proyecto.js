@@ -2,11 +2,11 @@ window.proyecto={
  nombre:'MIDI',sitio:'https://www.holamidi.com/',gesto:'modulos',
  pantallas:['inicio','archivo','exploraciones','nosotros'],
  capitulos:[
- ['Portada','MIDI','en juego.','La web del colectivo artístico MIDI empieza con una pista. Al hacer scroll, las letras dejan de estar quietas.',0],
- ['Desafío','¿Se lee','o se juega?','Alguien llega por curiosidad. Otra persona quiere encontrar una obra concreta. ¿Cómo darles lugar a ambas?',1],
- ['Búsqueda','Desarmar','la marca.','La M y la i se estiran, cambian de escala y se convierten en el archivo de formas. El primer gesto es bajar.',1],
- ['Solución','Dos formas','de entrar.','El scroll invita a explorar. El menú también permite ir directo al portafolio, conocer al colectivo o buscar el contacto.',2],
- ['Resultado','Una firma','que cambia.','En Exploraciones se ven las formas en proceso. En Nosotros, el mismo dibujo enmarca la historia del colectivo.',3,'Explorar MIDI']
+ ['Portada','MIDI','en juego.','El sitio de MIDI dibuja su propia composición mientras navegas. El colectivo quería conservar esa experiencia y dar a cada proyecto un lugar donde contar su historia.',0],
+ ['Desafío','¿Cómo se','abre la obra?','En la portada, las letras se convierten en formas. En el archivo, esas formas abren obras. En el celular, tocar una vez solo las destacaba.',1],
+ ['Búsqueda','Un gesto','de más.','En la computadora, el cursor anticipa el clic. En el teléfono, la vista previa consumía el primer toque. Nada indicaba que hacía falta otro.',2],
+ ['Solución','Tocar o','deslizar.','Separamos los dos gestos. Un toque abre la obra en pantalla completa. Si el dedo se desplaza, el archivo sigue su recorrido sin abrir nada.',1],
+ ['Resultado','Un archivo','para compartir.','Cada sección tiene su propia dirección. El colectivo puede enviar un enlace directo al portafolio y quien lo recibe puede abrir una obra con un toque.',3,'Explorar MIDI']
  ],
  plantillas:[['firma','duo','laptop','adaptable','trio'],['sello','duo','abanico','movil','libro'],['cine','duo','fotos','adaptable','trio']]
 }
