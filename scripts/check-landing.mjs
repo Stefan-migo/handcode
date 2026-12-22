@@ -138,6 +138,26 @@ for (const asset of ['cronos.jpg', 'midi.jpg', 'pajaro.jpg']) {
   );
 }
 assert(!logoBundle.includes('devicesAt'), 'logo-3d bundle no longer uses the removed devicesAt model');
+assert(logoBundle.includes('createModulo') && logoBundle.includes('createATuMedida'), 'Scene 2 and software 3D pieces bundled');
+
+// Revision rules: no visible scene numbering, tab-width separator, animated method rows and no chapter-entry bounce.
+const sceneLabels = [...html.matchAll(/<div class="section-label">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+assert.equal(sceneLabels.length, 5, 'Five scene headers present');
+for (const label of sceneLabels) {
+  for (const [, text] of label.matchAll(/data-(?:es|en)="([^"]+)"/g)) {
+    assert(!/^\d{2}\s*\/\s*/.test(text), `Scene header without numeric prefix: ${text}`);
+  }
+}
+const chaptersCss = await readFile(path.join(landingSrc, 'chapters.css'), 'utf8');
+assert(!/chapter-entry|view-timeline-name/.test(chaptersCss), 'Chapter entrance keeps no view-timeline translate jitter');
+assert(/\.sequence \.chapter> :first-child\{position:sticky;top:var\(--pin\)\}/.test(chaptersCss), 'Sticky chapter pinning preserved');
+const siteCss = await readFile(path.join(landingSrc, 'siete.css'), 'utf8');
+assert(/\.selectors\{[^}]*width:max-content/.test(siteCss), 'Tabs separator ends with the last tab');
+assert(/\.sequence \.method>div\{[^}]*grid-template-rows:auto 0fr/.test(siteCss), 'Method accordion animates open and closed');
+await access(path.join(landingSrc, 'motion-pieces.js'));
+const objectsSource = await readFile(path.join(landingSrc, 'objects.js'), 'utf8');
+assert(objectsSource.includes('createATuMedida'), 'Scene 2 uses the A tu medida piece');
+assert(objectsSource.includes('iconTexture(iconDraws[i])'), 'Capability pin tips use icon sprites');
 
 // Approved copy (S16) and seven-scene editorial structure.
 const APPROVED_CHOICES = [
@@ -1176,6 +1196,37 @@ function keyGo(env, time, key, expected, extra = {}) {
   assert.equal(env.state().scene, 'services');
   assert.equal(env.rafQueue.length, 0);
   pass('reverse mid-tween wheel ignored then works after landing');
+}
+
+// A continuous wheel gesture ending after landing must not chain into the next stop.
+{
+  const env = await createScenesEnv();
+  env.setTime(1000);
+  env.fireWindow('wheel', env.event({deltaY: 120}));
+  assert.equal(env.state().animating, true, 'Wheel gesture starts the first stop');
+  let sawLanding = false;
+  for (let ms = 1125; ms <= 4600; ms += 125) {
+    if (env.rafQueue.length) env.frame(ms);
+    const landed = !env.state().animating;
+    if (landed) sawLanding = true;
+    const before = env.scrollY;
+    env.setTime(ms);
+    const event = env.event({deltaY: 120});
+    env.fireWindow('wheel', event);
+    if (landed) {
+      assert.equal(env.state().animating, false, `Continuous wheel stays landed at ${ms}`);
+      assert.equal(env.scrollY, before, `Continuous wheel does not move after landing at ${ms}`);
+    }
+  }
+  assert.equal(sawLanding, true, 'First stop landed while the gesture was still active');
+  assert.equal(env.scrollY, env.state().anchors.hero2, 'Continuous wheel gesture stops at hero2');
+  assert.equal(env.state().scene, 'hero2', 'Scene remains hero2 after the wheel stream ends');
+  env.setTime(4900);
+  const fresh = env.event({deltaY: 120});
+  env.fireWindow('wheel', fresh);
+  assert.equal(fresh.defaultPrevented, true, 'Fresh gesture after silence is handled');
+  assert.equal(env.state().animating, true, 'Fresh gesture after silence advances to the next stop');
+  pass('continuous wheel gesture does not chain stops');
 }
 
 // Service-subscene morphs use a fixed 1100 ms; other transitions keep production timings.

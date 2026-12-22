@@ -25,15 +25,17 @@ function shell(){
   for(let j=0;j<base.length;j++)base[j]=Math.tanh(3*base[j])/divisor;
   geo.boundingSphere=new T.Sphere(new T.Vector3(),2);
   let previous='';
-  return {geo, reshape(w,h,d,r,twist){
-    const key=[w,h,d,r,twist].join('/');
+  return {geo, reshape(w,h,d,rxy,rz,twist){
+    const key=[w,h,d,rxy,rz,twist].join('/');
     if(previous===key)return;
     previous=key;
-    const a=w/2-r,b=h/2-r,c=d/2-r;
+    // Planar corner radius (rxy) is independent from the edge radius (rz),
+    // so the body silhouette matches the bezel and glass corner radii.
+    const a=w/2-rxy,b=h/2-rxy,c=d/2-rz;
     for(let j=0;j<position.count;j++){
       const u=base[j*3],v=base[j*3+1],s=base[j*3+2];
       n.fromArray(directions,j*3);
-      const X=a*u+r*n.x,Y=b*v+r*n.y,Z=c*s+r*n.z;
+      const X=a*u+rxy*n.x,Y=b*v+rxy*n.y,Z=c*s+rz*n.z;
       const angle=twist*Y,co=Math.cos(angle),si=Math.sin(angle);
       position.setXYZ(j,X*co+Z*si,Y,Z*co-X*si);
       n.y+=twist*(X*n.z-Z*n.x);
@@ -118,14 +120,28 @@ export function createServices(cube,metal,ivory,refresh){
   const threads=new T.LineBasicMaterial({color:0xc1eed6,transparent:true,opacity:.56});
   const links=new T.LineSegments(lines,threads);links.frustumCulled=false;cloud.add(links);
   const aim=new T.Quaternion(),dest=new T.Vector3(),axis=new T.Vector3(0,1,0);
+  const carCenter=new T.Vector3(-.0467,0,.8133),carRel=new T.Vector3();
+  const carAxis=new T.Vector3(0,1,0),carSpin=new T.Quaternion();
+  const CAR_SPEED=Math.PI*2/24;
+  let lastTime=null,carPhase=0;
   return (progress,time,mobile)=>{
+    const appear=step(progress,.12,.42);
+    const dt=lastTime===null?0:Math.max(0,Math.min(time-lastTime,.1));
+    lastTime=time;
     const open=step(progress,.035,.965),round=step(progress,1.035,1.57);
     const scatter=step(progress,1.42,1.97);
     const twist=Math.sin(Math.PI*open)+Math.sin(Math.PI*round);
     cube.rotation.set(0,twist*1.36,-twist*.15);
-    cube.scale.multiplyScalar((mobile?1.19:1)*(1+.09*Math.sin(Math.PI*progress/2)));
+    cube.scale.multiplyScalar((mobile?1.19:1)*(1+.09*Math.sin(Math.PI*progress/2))*appear);
+    cube.visible=appear>.001;
+    // Slow carousel only at the resting web state; invisible during both morphs.
+    const carWeight=step(progress,.92,.99)*(1-step(progress,1.0,1.03));
+    if(carWeight>.001)carPhase+=dt*CAR_SPEED;
+    else carPhase=0;
+    const carousel=carWeight>.001;
+    if(carousel)carSpin.setFromAxisAngle(carAxis,carPhase);
     bodies.forEach(({part,reshape,face,color},i)=>{
-      const [w,h,d,,center,tilt]=specs[i];
+      const [w,h,d,r,center,tilt]=specs[i];
       const t=step(progress,.03+i*.035,.9+i*.035);
       const detail=step(t,.72,1)*(1-step(round,0,.26));
       face.visible=detail>0;
@@ -134,8 +150,10 @@ export function createServices(cube,metal,ivory,refresh){
       const size=1.06-.12*Math.abs(i-1);
       const depth=mix(mix(.595,d,t),size,round);
       face.position.z=(depth-d)/2;
-      reshape(mix(mix(1.84,w,t),size,round),mix(mix(1.84,h,t),size,round),depth,
-        mix(mix(.025,d/2,t)+.08*bump,size/2,round),twist*.56*(1-step(t,.45,.72)+step(round,.26,.65)));
+      const rxy=mix(mix(.025,r,t)+.08*bump,size/2,round);
+      const rz=mix(Math.min(depth/2,mix(.025,d/2,t)+.08*bump),size/2,round);
+      reshape(mix(mix(1.84,w,t),size,round),mix(mix(1.84,h,t),size,round),depth,rxy,rz,
+        twist*.56*(1-step(t,.45,.72)+step(round,.26,.65)));
       part.position.set(0,(i-1)*.62,0).lerp(dest.fromArray(center),t).lerp(seeds[i],round);
       part.position.z+=(i===1?-.46:.12)*bump;
       part.position.y+=(i-1)*.38*bump;
@@ -145,6 +163,10 @@ export function createServices(cube,metal,ivory,refresh){
       aim.setFromEuler(new T.Euler(...tilt));
       part.quaternion.slerp(aim,t);
       part.rotateOnWorldAxis(axis,round*2.7);
+      if(carousel){
+        carRel.copy(part.position).sub(carCenter).applyQuaternion(carSpin).add(carCenter);
+        part.position.lerp(carRel,carWeight);
+      }
       part.scale.setScalar(1-scatter);
       part.visible=scatter<1;
       part.material.color.copy(color).lerp(alloy.color,t).lerp(color,round);

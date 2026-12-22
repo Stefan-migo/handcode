@@ -23,7 +23,7 @@
 .offer,.options,.method{grid-column:1;align-self:start}
 .offer article{padding-top:1.5vh}
 .offer h3,.faq h3{font-size:clamp(26px,2.7vw,46px);letter-spacing:-.04em;font-weight:400;margin:0;line-height:1.1}
-.selectors{display:flex;gap:13px;border-top:1px solid var(--rule)}
+.selectors{display:inline-flex;width:max-content;max-width:100%;gap:13px;border-top:1px solid var(--rule)}
 .selectors a{padding:14px 0;width:54px;font:14px Consolas,monospace;color:#e2eddfab;text-align:center}
 .selectors a[aria-current=true]{color:var(--mint);box-shadow:inset 0 2px var(--mint)}
 .sequence .service-track:after{height:210svh}
@@ -49,11 +49,11 @@ body:not(.sequence) .offer article p{max-width:100%}
 .method a:before{counter-increment:step;content:counter(step,decimal-leading-zero);font:12px Consolas,monospace;margin-right:22px;color:var(--mint)}
 .method p{font-size:clamp(14px,1.05vw,19px);margin:10px 0 0}
 .method .advice{color:var(--mint);max-width:45ch;margin-top:2.2vh}
-.sequence .method div[data-active=false] p{display:none}
+.sequence .method>div{display:grid;grid-template-rows:auto 0fr;transition:grid-template-rows .38s cubic-bezier(.22,.8,.22,1),border-color .3s}
+.sequence .method>div>p{overflow:hidden;min-height:0;margin:0;padding-top:0;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .38s cubic-bezier(.22,.8,.22,1),padding-top .38s cubic-bezier(.22,.8,.22,1)}
 .sequence .method div[data-active=false] a{color:#e1ecdda6}
-.sequence .method div[data-active=true]{border-color:var(--mint)}
-.sequence .method div[data-active=true] p{animation:read .5s cubic-bezier(.22,.8,.22,1)}
-@keyframes read{from{opacity:0;transform:translateY(8px)}}
+.sequence .method div[data-active=true]{grid-template-rows:auto 1fr;border-color:var(--mint)}
+.sequence .method div[data-active=true]>p{opacity:1;transform:none;padding-top:10px}
 .contact-layout>div>p{max-width:42ch;margin:18px 0}
 .contact-layout .actions button{font-size:13px}
 .direct{display:inline-block;color:var(--mint);margin-bottom:25px;overflow-wrap:anywhere}
@@ -170,7 +170,7 @@ form option{background:#101412}
  .sequence .abilities .intro h2,.sequence .studio-section .intro h2{font-size:min(4vw,6.3svh)}
  .sequence .feature p{font-size:clamp(14px,1.8vh,16px)}
  .sequence .method a{font-size:clamp(20px,2.9vh,25px)}
- .sequence .method div p{margin:6px 0}
+ .sequence .method div p{margin:0}
  .sequence .feature .intro{margin:2.4vh 0 1vh}
  .sequence .choices button{padding:.88vh 0}
 }
@@ -184,6 +184,33 @@ form option{background:#101412}
 @media(max-width:800px){.feature .section-label{padding-top:6px}.sequence .feature .intro{margin-top:8px}}
 @media(max-width:800px) and (max-height:730px){.sequence .page-section.feature{padding-top:93px}.sequence .abilities .intro p,.sequence .options>p{font-size:12px}.sequence .choices button{padding:4px 0}}
 @media(prefers-reduced-motion:reduce){.copy{transition:none}}
+
+/* Interactive text transitions and hover feedback. */
+.offer h3,.method a,.text-link,.faq summary{transition:color .22s,border-color .22s,transform .28s cubic-bezier(.22,.8,.22,1)}
+.actions a,.actions button,.mail{transition:background-color .22s,color .22s,border-color .22s,transform .24s cubic-bezier(.22,.8,.22,1)}
+.choices button{transition:color .22s,border-color .22s,background-color .22s,transform .24s cubic-bezier(.22,.8,.22,1)}
+.selectors a{transition:color .22s,background-color .22s,box-shadow .25s}
+.method>div{transition:border-color .3s}
+.offer article{transition:opacity .38s,transform .58s cubic-bezier(.2,.78,.2,1)}
+.method a:hover,.method a:focus-visible{color:var(--mint);transform:translateX(4px)}
+.sequence .method div[data-active=false] a:hover,.sequence .method div[data-active=false] a:focus-visible{color:var(--mint)}
+.method>div:hover{border-color:#a6dab58c}
+.choices button:hover{background:#a6dab50f;transform:translateY(-1px)}
+.choices button:active{background:#a6dab51f;transform:translateY(0)}
+.choices button:focus-visible{background:#a6dab50f}
+.selectors a:hover,.selectors a:focus-visible{color:var(--mint);background:#a6dab50f}
+.text-link:hover,.text-link:focus-visible,.actions :last-child:hover,.actions :last-child:focus-visible,.direct:hover,.direct:focus-visible{color:var(--mint);border-color:var(--mint)}
+.text-link:hover,.text-link:focus-visible{transform:translateX(2px)}
+.actions :first-child:hover,.actions :first-child:focus-visible,.mail:hover,.mail:focus-visible{transform:translateY(-1px)}
+.faq summary:hover,.faq summary:focus-visible{color:var(--mint)}
+.offer article:hover h3{color:var(--mint)}
+.examples p:not([hidden]){animation:example-in .38s cubic-bezier(.22,.8,.22,1) both}
+@keyframes example-in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){
+ .method>div,.sequence .method>div,.sequence .method>div>p,.method a,.choices button,.selectors a,.text-link,.faq summary,.offer h3,.offer article,.sequence .offer article,.actions a,.actions button,.mail{transition:none}
+ .examples p:not([hidden]){animation:none}
+ .method a:hover,.method a:focus-visible,.text-link:hover,.text-link:focus-visible,.choices button:hover,.choices button:active,.actions :first-child:hover,.actions :first-child:focus-visible,.mail:hover,.mail:focus-visible{transform:none}
+}
 
 #brief{scroll-margin-top:108px}
 

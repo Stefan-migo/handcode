@@ -1,5 +1,6 @@
 import {makeObjects} from './objects.js';
 import {createServices} from './services-3d.js';
+import {createModulo} from './motion-pieces.js';
 import {createStudies} from './studies.js';
 import * as THREE from './three.module.js';
 import {SVGLoader} from './SVGLoader.js';
@@ -47,6 +48,7 @@ const chapters=slots.map(slot=>slot.closest('section'));
 const pages=slots.map(slot=>slot.closest('.chapter'));
 const {cube,studio:study,drawMark}=createStudies(scene,geometry,material,shape);
 const art=makeObjects(scene,geometry,material);
+const modulo=createModulo();scene.add(modulo.group);
 const services=createServices(cube,material,art.ivory,()=>render?.());
 let selected=0;
 document.addEventListener('feature',e=>{
@@ -108,9 +110,10 @@ render=()=>{
   art.frame.visible=revealGrid>0&&exit<1;
   art.frame.position.copy(logo.position);
   art.frame.scale.setScalar(Math.min(.88,width*unit*(mobile?.19:.115))*revealGrid*(1-exit));
-  art.fit(still?1:Math.min(1,p/.84),time);
+  art.fit(still?1:Math.min(1,p/.84),time,still);
   if(natural){logo.visible=false;art.frame.visible=false;}
   let chapter=0;
+  modulo.group.visible=false;
   const objects=[cube,art.hub,study,null,logo];
   slots.forEach((slot,i)=>{
     const rect=slot.getBoundingClientRect();
@@ -137,8 +140,17 @@ render=()=>{
       const detail=i===0?(snap&&snap.services):(snap&&snap.methods);
       const f=detail&&Number.isFinite(detail.fraction)?clamp(detail.fraction):fallbackF;
       if(i===0){
+        const prog=still?Math.round(f*2):f*2;
         cube.scale.multiplyScalar(reveal);
-        services(still?Math.round(f*2):f*2,time,mobile);
+        const modFade=1-ease((prog-.08)/.26);
+        if(modFade>.001){
+          modulo.group.visible=true;
+          modulo.group.position.copy(cube.position);
+          modulo.group.scale.copy(cube.scale).multiplyScalar((mobile?1.19:1)*(1+.09*Math.sin(Math.PI*prog/2)));
+          modulo.material.opacity=modFade;
+          modulo.draw(still?4.6:time);
+        }
+        services(prog,time,mobile);
         return;
       }
       drawMark(still?.84:.13+.71*f);

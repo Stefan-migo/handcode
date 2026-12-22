@@ -5,16 +5,6 @@
 .sequence .chapter:last-child{padding-bottom:0;margin-bottom:0}
 .sequence .chapter> :first-child{position:sticky;top:var(--pin)}
 .sequence .page-section{padding-top:max(108px,12vh);pointer-events:auto}
-/* Keep the entrance on the browser's scroll timeline, including fast wheel input. */
-@supports (animation-timeline:view()) and (animation-range:entry 0% entry 100%){
-  .sequence .chapter{view-timeline-name:--chapter}
-  .sequence .chapter> :first-child{
-    animation:chapter-entry linear both;
-    animation-timeline:--chapter;
-    animation-range:entry 0% entry 100%;
-  }
-  @keyframes chapter-entry{from{translate:0 -100vh}to{translate:0 0}}
-}
 .sequence .page-section h2{width:fit-content;transform-origin:center}
 .sequence .page-section h2 span{display:inline-block}
 .sequence .services-section .section-label span{display:inline}

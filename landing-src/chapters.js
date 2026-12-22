@@ -56,24 +56,29 @@
       const enter=smooth(p,.7,.91),exit=smooth(out,.23,.4);
       const centered=1-smooth(p,.55,.84);
       const {title,lines,dx,dy,offsets,zoom}=headings[i];
-      title.style.transform=centered
-        ? 'translate('+dx*centered+'px,'+dy*centered+'px) scale('+(1+(zoom-1)*centered)+')'
-        : 'none';
-      lines.forEach((line,k)=>line.style.translate=offsets[k]*centered+'px');
       const focused=panel.contains(document.activeElement);
+      const headingExit=focused?0:exit;
+      const titleTransform=centered
+        ? 'translate('+dx*centered+'px,'+dy*centered+'px) scale('+(1+(zoom-1)*centered)+')'
+        : '';
+      title.style.transform=(titleTransform+(headingExit?' translateY('+(-headingExit*26)+'px)':'')).trim()||'none';
+      title.style.opacity=String(1-headingExit);
+      lines.forEach((line,k)=>line.style.translate=offsets[k]*centered+'px '+(-headingExit*18)+'px');
       panel.style.opacity=focused?1:smooth(p,.39,.49)*(1-exit);
       panel.style.pointerEvents=focused?'auto':(enter<.5||exit>.5?'none':'auto');
       panel.dataset.reveal=Math.min(1,Math.max(enter*(1-exit),focused?1:0));
       parts[i].forEach((part,k)=>{
         const delay=Math.min(k,5)*.014;
+        const exitDelay=Math.min(k,5)*.01;
         const remaining=focused?0:1-smooth(p,.69+delay,.88+delay);
-        part.style.opacity=1-remaining;
+        const partExit=focused?0:smooth(out,.23+exitDelay,.4+exitDelay);
+        part.style.opacity=String((1-remaining)*(1-partExit));
         if(part.matches('.sculpture,.stack-track'))return;
+        const y=remaining*22-partExit*16;
         if(part.matches('form')){
-          part.style.scale=String(1-.06*remaining-.035*exit);
-        }else{
-          part.style.translate=(i%2?1:-1)*(remaining*3-exit*1.5)+'vw 0';
+          part.style.scale=String(1-.06*remaining-.035*partExit);
         }
+        part.style.translate='0 '+y+'px';
       });
     });
   }

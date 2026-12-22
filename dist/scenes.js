@@ -59,6 +59,8 @@
   let settleTimer=null;
   let gateAt=-1e9;
   let lastWheel=-1e9;
+  let wheelLocked=false;
+  const WHEEL_SILENCE=260;
   let touch=null;
   let selected=0;
   let snapshot=null;
@@ -338,7 +340,7 @@
   function onWheel(e){
     if(!enabled()||e.ctrlKey)return;
     const now=clock();
-    const quiet=now-lastWheel>110;
+    const quiet=now-lastWheel>WHEEL_SILENCE;
     lastWheel=now;
     if(e.deltaY===0){
       if(animating)prevent(e);
@@ -346,21 +348,31 @@
     }
     const dir=e.deltaY>0?1:-1;
     if(animating){
+      // Keep the gesture that is running a tween latched until a real silence.
+      wheelLocked=true;
       prevent(e);
       return;
     }
+    // One physical wheel gesture advances at most one stop; a real silence re-arms it.
+    if(quiet)wheelLocked=false;
     const y=window.scrollY;
     if(inStackZone(y)){
       if(y<=anchors.projects+2){
         if(dir>0)return;
         prevent(e);
-        if(quiet&&now>=gateAt)goTo(resolveKey(cap?'support':'studio'));
+        if(!wheelLocked&&now>=gateAt){
+          wheelLocked=true;
+          goTo(resolveKey(cap?'support':'studio'));
+        }
         return;
       }
       if(y>=stackEnd-2){
         if(dir<0)return;
         prevent(e);
-        if(quiet&&now>=gateAt)goTo('contact');
+        if(!wheelLocked&&now>=gateAt){
+          wheelLocked=true;
+          goTo('contact');
+        }
         return;
       }
       return;
@@ -369,13 +381,19 @@
       if(y>anchors.contact+2)return;
       if(dir>0)return;
       prevent(e);
-      if(quiet&&now>=gateAt)goTo(stackFreeExists()?'stackEnd':resolveKey('projects'));
+      if(!wheelLocked&&now>=gateAt){
+        wheelLocked=true;
+        goTo(stackFreeExists()?'stackEnd':resolveKey('projects'));
+      }
       return;
     }
     prevent(e);
-    if(!quiet||now<gateAt)return;
+    if(wheelLocked||now<gateAt)return;
     const stop=dir>0?nextStop(y):prevStop(y);
-    if(stop)goTo(stop.key);
+    if(stop){
+      wheelLocked=true;
+      goTo(stop.key);
+    }
   }
 
   function onTouchStart(e){
