@@ -286,14 +286,20 @@
     const token=++tweenToken;
     const start=clock();
     // Validated production pace: hero cuts are brisk, other scenes breathe, focus moves are quick.
+    // Service subscene morphs (services <-> web <-> ia) keep the prototype's quick 1100 ms handoff.
     const heroCut=sceneKey==='hero1'||sceneKey==='hero2';
-    const duration=opts.settle
-      ? clamp(distance*1.5,480,1000)
-      : opts.focus
-        ? clamp(distance*1.6,1600,4200)
-        : heroCut
-          ? clamp(distance*2.6,2400,9600)
-          : clamp(distance*3.8,3000,9600);
+    const serviceAnchors=[anchors.services,anchors.web,anchors.ia];
+    const near=(value,list)=>list.some(y=>Number.isFinite(y)&&Math.abs(y-value)<2);
+    const morph=cap&&near(targetY,serviceAnchors)&&near(from,serviceAnchors);
+    const duration=morph&&!opts.settle
+      ? 1100
+      : opts.settle
+        ? clamp(distance*1.5,480,1000)
+        : opts.focus
+          ? clamp(distance*1.6,1600,4200)
+          : heroCut
+            ? clamp(distance*2.6,2400,9600)
+            : clamp(distance*3.8,3000,9600);
     const ease=opts.settle?easeOutCubic:smoothstep;
     if(typeof window.requestAnimationFrame!=='function'){
       scrollInstant(targetY);

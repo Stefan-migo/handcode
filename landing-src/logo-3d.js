@@ -1,4 +1,5 @@
 import {makeObjects} from './objects.js';
+import {createServices} from './services-3d.js';
 import {createStudies} from './studies.js';
 import * as THREE from './three.module.js';
 import {SVGLoader} from './SVGLoader.js';
@@ -44,8 +45,9 @@ function resize(){width=canvas.clientWidth;height=canvas.clientHeight;renderer.s
 const slots=[...document.querySelectorAll('.sculpture,.stack-track')];
 const chapters=slots.map(slot=>slot.closest('section'));
 const pages=slots.map(slot=>slot.closest('.chapter'));
-const {cube,studio:study,assemble,drawMark}=createStudies(scene,geometry,material,shape);
+const {cube,studio:study,drawMark}=createStudies(scene,geometry,material,shape);
 const art=makeObjects(scene,geometry,material);
+const services=createServices(cube,material,art.ivory,()=>render?.());
 let selected=0;
 document.addEventListener('feature',e=>{
   const raw=e&&e.detail;
@@ -110,7 +112,6 @@ render=()=>{
   if(natural){logo.visible=false;art.frame.visible=false;}
   let chapter=0;
   const objects=[cube,art.hub,study,null,logo];
-  art.web.visible=art.network.visible=false;
   slots.forEach((slot,i)=>{
     const rect=slot.getBoundingClientRect();
     const y=rect.top+rect.height/2;
@@ -136,16 +137,8 @@ render=()=>{
       const detail=i===0?(snap&&snap.services):(snap&&snap.methods);
       const f=detail&&Number.isFinite(detail.fraction)?clamp(detail.fraction):fallbackF;
       if(i===0){
-        const index=still?0:(detail&&Number.isFinite(detail.index)?Math.max(0,Math.min(2,Math.round(detail.index))):Math.round(f*2));
-        const model=[cube,art.web,art.network][index];
-        cube.visible=index===0;model.visible=true;
-        model.position.copy(cube.position);
-        model.scale.copy(cube.scale);
-        const change=still?1:1-ease((Math.abs(f*2-index)-.08)/.42);
-        model.scale.multiplyScalar(change*reveal);
-        if(index===0)assemble(still?.76:.76*ease((height-top)/(height*.99)),0);
-        if(index===1)art.devicesAt(f);
-        if(index===2)art.nodes(time,f);
+        cube.scale.multiplyScalar(reveal);
+        services(still?Math.round(f*2):f*2,time,mobile);
         return;
       }
       drawMark(still?.84:.13+.71*f);

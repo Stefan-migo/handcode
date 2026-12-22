@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const dist = path.resolve('dist');
+const landingSrc = path.resolve('landing-src');
 const html = await readFile(path.join(dist, 'index.html'), 'utf8');
 const summary = [];
 const pass = (message) => summary.push(message);
@@ -122,6 +123,21 @@ const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((
 const expectedJs = ['landing-i18n.js', 'chapters.js', 'logo-3d.bundle.js', 'landing-content.js', 'stack.js', 'siete.js', 'scenes.js'];
 assert.deepEqual(scriptSrcs, expectedJs, 'JS asset order');
 assert(scriptSrcs.indexOf('siete.js') < scriptSrcs.indexOf('scenes.js'), 'siete.js runs before scenes.js');
+
+// Services 3D animation sources, assets and bundled payload must stay present.
+for (const file of ['services-3d.js', 'assets/cronos.jpg', 'assets/midi.jpg', 'assets/pajaro.jpg']) {
+  await access(path.join(landingSrc, file));
+}
+const logoBundle = await readFile(path.join(dist, 'logo-3d.bundle.js'), 'utf8');
+assert(logoBundle.includes('createServices'), 'logo-3d bundle includes createServices');
+for (const asset of ['cronos.jpg', 'midi.jpg', 'pajaro.jpg']) {
+  const file = await readFile(path.join(landingSrc, 'assets', asset));
+  assert(
+    logoBundle.includes(`data:image/jpeg;base64,${file.toString('base64')}`),
+    `logo-3d bundle embeds services assets/${asset}`,
+  );
+}
+assert(!logoBundle.includes('devicesAt'), 'logo-3d bundle no longer uses the removed devicesAt model');
 
 // Approved copy (S16) and seven-scene editorial structure.
 const APPROVED_CHOICES = [
@@ -928,7 +944,17 @@ async function createScenesEnv(opts = {}) {
   return env;
 }
 
-function transitionDuration(scene, distance, kind = 'main') {
+const SERVICE_ANCHOR_KEYS = ['services', 'web', 'ia'];
+function isServiceAnchor(value, anchors = SEVEN_ANCHORS) {
+  return SERVICE_ANCHOR_KEYS.some((key) => (
+    Number.isFinite(value) && Number.isFinite(anchors[key]) && Math.abs(value - anchors[key]) < 2
+  ));
+}
+function transitionDuration(scene, distance, kind = 'main', from, to, anchors = SEVEN_ANCHORS) {
+  const morph = kind !== 'settle'
+    && anchors.services !== undefined && anchors.web !== undefined && anchors.ia !== undefined
+    && isServiceAnchor(from, anchors) && isServiceAnchor(to, anchors);
+  if (morph) return 1100;
   if (kind === 'settle') return clamp(distance * 1.5, 480, 1000);
   if (kind === 'focus') return clamp(distance * 1.6, 1600, 4200);
   if (scene === 'hero1' || scene === 'hero2') return clamp(distance * 2.6, 2400, 9600);
@@ -970,7 +996,7 @@ function wheelGo(env, time, deltaY, expected) {
   }
   assert.equal(env.state().animating, true, `${expected.label}: tween starts`);
   const distance = Math.abs(expected.to - expected.from);
-  const duration = expected.duration ?? transitionDuration(expected.scene, distance, expected.kind ?? 'main');
+  const duration = expected.duration ?? transitionDuration(expected.scene, distance, expected.kind ?? 'main', expected.from, expected.to, env.state().anchors);
   return runTween(env, {
     start: time, duration, from: expected.from, to: expected.to,
     scene: expected.scene, ease: expected.ease ?? 'smoothstep', label: expected.label,
@@ -995,7 +1021,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   }
   assert.equal(env.state().animating, true, `${expected.label}: tween starts`);
   const distance = Math.abs(expected.to - expected.from);
-  const duration = transitionDuration(expected.scene, distance, expected.kind ?? 'main');
+  const duration = transitionDuration(expected.scene, distance, expected.kind ?? 'main', expected.from, expected.to, env.state().anchors);
   return runTween(env, {
     start: time, duration, from: expected.from, to: expected.to,
     scene: expected.scene, label: expected.label,
@@ -1045,10 +1071,14 @@ function keyGo(env, time, key, expected, extra = {}) {
   };
   go(120, {from: 0, to: 960, scene: 'hero2', label: 'hero1→hero2'});
   go(120, {from: 960, to: 1760, scene: 'services', label: 'hero2→services'});
+  assert.equal(env.lastProgress().detail.services.index, 0, 'Snapshot services index at services');
+  approx(env.lastProgress().detail.services.fraction, 0, 'Snapshot services fraction at services');
   go(120, {from: 1760, to: 2460, scene: 'web', label: 'services→web'});
   assert.equal(env.lastProgress().detail.services.index, 1, 'Snapshot services index at web');
   approx(env.lastProgress().detail.services.fraction, 0.5, 'Snapshot services fraction at web');
   go(120, {from: 2460, to: 3160, scene: 'ia', label: 'web→ia'});
+  assert.equal(env.lastProgress().detail.services.index, 2, 'Snapshot services index at ia');
+  approx(env.lastProgress().detail.services.fraction, 1, 'Snapshot services fraction at ia');
   go(120, {from: 3160, to: 3600, scene: 'capabilities', label: 'ia→capabilities'});
   go(120, {from: 3600, to: 4400, scene: 'studio', label: 'capabilities→studio'});
   go(120, {from: 4400, to: 4850, scene: 'proposal', label: 'studio→proposal'});
@@ -1148,6 +1178,98 @@ function keyGo(env, time, key, expected, extra = {}) {
   pass('reverse mid-tween wheel ignored then works after landing');
 }
 
+// Service-subscene morphs use a fixed 1100 ms; other transitions keep production timings.
+{
+  const env = await createScenesEnv({scrollY: SEVEN_ANCHORS.services});
+  assert.equal(env.state().scene, 'services');
+  let t = 1000;
+  t = wheelGo(env, t, 120, {
+    from: 1760, to: 2460, scene: 'web', label: 'morph services→web', duration: 1100,
+  });
+  assert.equal(env.lastProgress().detail.services.index, 1, 'Morph lands with web snapshot index');
+  approx(env.lastProgress().detail.services.fraction, 0.5, 'Morph lands with web snapshot fraction');
+  t += 200;
+  t = wheelGo(env, t, 120, {
+    from: 2460, to: 3160, scene: 'ia', label: 'morph web→ia', duration: 1100,
+  });
+  assert.equal(env.lastProgress().detail.services.index, 2, 'Morph lands with ia snapshot index');
+  approx(env.lastProgress().detail.services.fraction, 1, 'Morph lands with ia snapshot fraction');
+  t += 200;
+
+  // Non-morph services anchor → capabilities keeps clamp(distance*3.8,3000,9600).
+  env.setTime(t);
+  const nonMorph = wheelAt(env, t, 120);
+  assert.equal(nonMorph.defaultPrevented, true, 'ia→capabilities prevented');
+  assert.equal(env.state().animating, true, 'ia→capabilities tween starts');
+  env.frame(t + 1100);
+  assert.equal(env.state().animating, true, 'ia→capabilities still animating at 1100 ms');
+  assert(env.scrollY < 3600, 'ia→capabilities has not landed at 1100 ms');
+  env.frame(t + 1500);
+  approx(env.scrollY, 3160 + 440 * smoothstep(0.5), 'ia→capabilities midpoint at 1500 ms');
+  env.frame(t + 2999.5);
+  assert.equal(env.state().animating, true, 'ia→capabilities animating just before 3000 ms');
+  env.frame(t + 3000.001);
+  assert.equal(env.scrollY, 3600, 'ia→capabilities lands at 3000 ms');
+  assert.equal(env.state().scene, 'capabilities');
+  assert.equal(env.state().animating, false);
+
+  // hero2 → services is not a morph and keeps the 3040 ms main timing.
+  const env2 = await createScenesEnv({scrollY: SEVEN_ANCHORS.hero2});
+  env2.setTime(1000);
+  const toServices = wheelAt(env2, 1000, 120);
+  assert.equal(toServices.defaultPrevented, true, 'hero2→services prevented');
+  assert.equal(env2.state().animating, true, 'hero2→services tween starts');
+  env2.frame(1000 + 1100);
+  assert.equal(env2.state().animating, true, 'hero2→services still animating at 1100 ms');
+  assert(env2.scrollY < 1760, 'hero2→services has not landed at 1100 ms');
+  env2.frame(1000 + 1520);
+  approx(env2.scrollY, 960 + 800 * smoothstep(0.5), 'hero2→services midpoint at 1520 ms');
+  env2.frame(1000 + 3039.5);
+  assert.equal(env2.state().animating, true, 'hero2→services animating just before 3040 ms');
+  env2.frame(1000 + 3040.001);
+  assert.equal(env2.scrollY, 1760, 'hero2→services lands at 3040 ms');
+  assert.equal(env2.state().scene, 'services');
+  assert.equal(env2.state().animating, false);
+  assert.equal(env2.lastProgress().detail.services.index, 0, 'hero2→services lands with services index');
+  approx(env2.lastProgress().detail.services.fraction, 0, 'hero2→services lands with services fraction');
+
+  // Anchor focus from outside the services anchors keeps focus timing, not 1100 ms.
+  const env3 = await createScenesEnv();
+  const anchorServices = {getAttribute: () => '#servicios', closest() { return this; }};
+  const clickServices = env3.event({target: anchorServices, button: 0});
+  env3.setTime(2000);
+  env3.fireDocument('click', clickServices);
+  assert.equal(clickServices.defaultPrevented, true, 'services anchor click intercepted');
+  assert.equal(env3.state().animating, true, 'services anchor focus tween starts');
+  assert.equal(env3.state().scene, 'services');
+  env3.frame(2000 + 1100);
+  assert.equal(env3.state().animating, true, 'anchor focus from outside services still animating at 1100 ms');
+  assert(env3.scrollY < 1760, 'anchor focus from outside services has not landed at 1100 ms');
+  env3.frame(2000 + 2816 * 0.5);
+  approx(env3.scrollY, 1760 * smoothstep(0.5), 'anchor focus from outside services midpoint');
+  env3.frame(2000 + 2816.001);
+  assert.equal(env3.scrollY, 1760, 'anchor focus from outside services lands at 2816 ms');
+  assert.equal(env3.state().scene, 'services');
+  assert.equal(env3.state().animating, false);
+
+  // Anchor focus between services anchors still uses the fixed 1100 ms morph.
+  const env4 = await createScenesEnv({scrollY: SEVEN_ANCHORS.services});
+  const anchorIa = {getAttribute: () => '#ia', closest() { return this; }};
+  const clickIa = env4.event({target: anchorIa, button: 0});
+  env4.setTime(2000);
+  env4.fireDocument('click', clickIa);
+  assert.equal(clickIa.defaultPrevented, true, 'ia anchor click intercepted');
+  assert.equal(env4.state().animating, true, 'ia anchor focus tween starts');
+  assert.equal(env4.state().scene, 'ia');
+  runTween(env4, {
+    start: 2000, duration: 1100, from: 1760, to: 3160, scene: 'ia',
+    label: 'anchor focus services→ia morph',
+  });
+  assert.equal(env4.lastProgress().detail.services.index, 2, 'Anchor morph lands with ia index');
+  approx(env4.lastProgress().detail.services.fraction, 1, 'Anchor morph lands with ia fraction');
+  pass('service morph timing, production timings and anchor/focus boundaries');
+}
+
 // Settle uses easeOutCubic with clamp(distance*1.5, 480, 1000).
 {
   const env = await createScenesEnv();
@@ -1171,6 +1293,18 @@ function keyGo(env, time, key, expected, extra = {}) {
   end = runTween(env, {
     start: start2, duration: 600, from: 6600, to: 6200, scene: 'support',
     ease: 'easeOutCubic', label: 'settle scaled duration',
+  });
+
+  // Settling onto a service anchor keeps settle timing instead of the 1100 ms morph.
+  const start3 = end + 200;
+  env.setTime(start3);
+  env.scrollNative(1761.6);
+  assert.equal(env.timers.size, 1, 'Native scroll near service anchor schedules settle timer');
+  env.flushTimers();
+  assert.equal(env.state().animating, true, 'Settle near service anchor starts tween');
+  end = runTween(env, {
+    start: start3, duration: 480, from: 1761.6, to: 1760, scene: 'services',
+    ease: 'easeOutCubic', label: 'settle near service anchor',
   });
   void end;
   pass('settle timing and easeOutCubic');
@@ -1291,7 +1425,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   env.setTime(t + 1);
   env.fireWindow('touchend', env.event({touches: []}));
   assert.equal(env.state().animating, true, 'Stack swipe at stackEnd starts contact tween');
-  end = runTween(env, {start: t + 1, duration: transitionDuration('contact', 888), from: 8512, to: 9400, scene: 'contact', label: 'stack swipe to contact'});
+  end = runTween(env, {start: t + 1, duration: transitionDuration('contact', 888, 'main', 8512, 9400, env.state().anchors), from: 8512, to: 9400, scene: 'contact', label: 'stack swipe to contact'});
   assert.equal(env.documentElement.style.touchAction, 'pan-y', 'Contact touch-action after landing');
 
   // Reverse swipe from the stack start leaves to support.
@@ -1328,7 +1462,7 @@ function keyGo(env, time, key, expected, extra = {}) {
     }
     assert.equal(env.state().animating, true, `${expected.label}: tween starts`);
     const distance = Math.abs(expected.to - expected.from);
-    const duration = transitionDuration(expected.scene, distance);
+    const duration = transitionDuration(expected.scene, distance, expected.kind ?? 'main', expected.from, expected.to, env.state().anchors);
     const end = runTween(env, {
       start: time + 1, duration, from: expected.from, to: expected.to,
       scene: expected.scene, label: expected.label,
@@ -1395,7 +1529,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   assert.equal(env.state().animating, true, 'Anchor click tween starts');
   assert.equal(env.state().scene, 'studio');
   const end = runTween(env, {
-    start: t, duration: transitionDuration('studio', 4400, 'focus'),
+    start: t, duration: transitionDuration('studio', 4400, 'focus', 0, 4400, env.state().anchors),
     from: 0, to: 4400, scene: 'studio', label: 'hash anchor focus tween',
   });
   void end;
@@ -1422,7 +1556,7 @@ function keyGo(env, time, key, expected, extra = {}) {
   env.fireWindow('popstate', env.event());
   assert.equal(env.state().animating, true, 'Popstate starts new tween');
   assert.equal(env.rafQueue.length, 1, 'Old tween frame canceled');
-  const duration = transitionDuration('studio', Math.abs(4400 - fromBeforePop), 'focus');
+  const duration = transitionDuration('studio', Math.abs(4400 - fromBeforePop), 'focus', fromBeforePop, 4400, env.state().anchors);
   runTween(env, {start: 2000, duration, from: fromBeforePop, to: 4400, scene: 'studio', label: 'popstate mid-tween'});
   assert.equal(env.scrollY, 4400, 'Popstate honors new hash instead of old target');
 }
