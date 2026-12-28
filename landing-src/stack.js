@@ -100,7 +100,8 @@
     const still=paused();
     const entry=still?1:1-chapter.getBoundingClientRect().top/innerHeight;
     const snap=stackSnapshot();
-    const raw=snap?clamp(snap.raw):clamp(-start()/range())*last;
+    // raw spans 0..last, not 0..1: clamp to the card range or the last transition saturates.
+    const raw=snap?Math.max(0,Math.min(last,snap.raw)):clamp(-start()/range())*last;
     const current=snap?snap.current:Math.round(raw);
     const index=snap?snap.index:Math.floor(raw);
     const pos=still?current:index+smooth((raw-index-.28)/.44);
