@@ -2240,6 +2240,14 @@ async function createStackEnv(opts = {}) {
   assert.equal(env.buttons[0].attributes['aria-pressed'], 'false');
   assert.equal(env.cards[1].style.transform.includes('translate3d'), true);
 
+  // Snapshot raw beyond 1 keeps interpolating the second transition.
+  env.setSnapshot({stack: {raw: 1.6, current: 2, index: 1, start: 7264, end: 8512, fraction: 0.8}});
+  env.fireWindow('scroll', {type: 'scroll'});
+  const midOpacity = Number(env.cards[1].style.opacity);
+  assert.ok(midOpacity > 0 && midOpacity < 1, `Second card mid-leaves on second transition, got ${midOpacity}`);
+  assert.equal(env.cards[1].style.transform.includes('rotateX(-'), true, 'Second card tilts while leaving');
+  assert.equal(env.cards[2].style.transform.includes('-138px'), false, 'Third card advances out of depth while second leaves');
+
   // Control click uses snapshot.start/end and smooth scroll.
   env.buttons[2].onclick();
   assert.equal(env.scrollCalls.at(-1).top, 8512, 'Control button scrolls to snapshot stack position');
