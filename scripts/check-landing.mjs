@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile, access} from 'node:fs/promises';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 
 const dist = path.resolve('dist');
@@ -178,19 +179,35 @@ const APPROVED_CHOICES = [
 ];
 const APPROVED_EXAMPLES = [
   'Calcula el valor de un servicio según las opciones que elija tu cliente.',
-  'Muestra horas disponibles y confirma cada reserva en tu agenda.',
-  'Asocia cada pago con su pedido para consultar el estado desde un solo lugar.',
-  'Publica productos, variantes y precios desde un catálogo central.',
-  'Consulta pedidos, responsables y tareas pendientes por equipo.',
-  'Actualiza existencias con cada venta y recibe avisos de reposición.',
-  'Edita textos, fotos y novedades desde un panel adaptado a tu sitio.',
-  'Da a cada cliente acceso a sus documentos, pedidos y solicitudes.',
-  'Responde consultas con información aprobada y deriva las excepciones a tu equipo.',
-  'Convierte una solicitud en una tarea con responsable, plazo y aviso de seguimiento.',
-  'Envía confirmaciones y recordatorios desde el sistema de reservas.',
-  'Reúne datos de distintas fuentes para revisar resultados cada semana.',
-  'Sincroniza tus aplicaciones para evitar cargar los mismos datos dos veces.',
-  'Mantén el historial de cada cliente junto a su próxima acción comercial.',
+  'Muestra horarios disponibles y confirma cada reserva.',
+  'Cobra desde tu web y registra cada pago.',
+  'Presenta tus productos y permite comprarlos en línea.',
+  'Gestiona las operaciones de tu negocio desde un solo lugar.',
+  'Actualiza existencias con cada entrada y salida.',
+  'Edita textos e imágenes desde tu propio panel.',
+  'Da a cada cliente acceso a sus documentos y pedidos.',
+  'Responde consultas con la información de tu negocio.',
+  'Conecta tareas repetitivas y activa acciones cuando cambia un pedido.',
+  'Recibe consultas y envía confirmaciones por WhatsApp.',
+  'Sigue la evolución de tus ventas y reservas.',
+  'Sincroniza datos entre las herramientas que ya usas.',
+  'Organiza contactos y sigue cada oportunidad comercial.',
+];
+const APPROVED_ORBIT_PATHS = [
+  'M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2M7 7h10M8 11h.2m3.8 0h.2m3.8 0h.2M8 15h.2m3.8 0h.2m3.8 0v4M8 19h.2m3.8 0h.2',
+  'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5',
+  'M2 5h20v14H2zM2 10h20M6 15h4',
+  'M5 7h14l2 14H3zM9 10V6a3 3 0 0 1 6 0v4',
+  'M2 4h20v16H2zM2 9h20M9 9v11',
+  'M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10',
+  'M3 21l1-5L17 3l4 4L8 20zM14 6l4 4',
+  'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7',
+  'M10 4Q10 12 2 13Q10 14 10 22Q11 14 18 13Q11 12 10 4M19 2v6m-3-3h6',
+  'M14 2L3 14h8l-1 8 11-13h-8z',
+  'M3 4h18v14H9l-5 4v-4H3zM7 11h.1m4.8 0h.1m4.8 0h.1',
+  'M3 3v18h19M8 17v-5m5 5V5m5 12V9',
+  'M7 6l-5 6 5 6m10-12 5 6-5 6M14 3l-4 18',
+  'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 21q0-6 7-6t7 6M16 5a3 3 0 0 1 0 6m1 4q5 0 5 6',
 ];
 const APPROVED_METHOD = ['Diagnóstico', 'Propuesta', 'Desarrollo', 'Implementación', 'Acompañamiento'];
 const APPROVED_FAQ = [
@@ -232,6 +249,47 @@ exampleTags.forEach((attrs, index) => {
 });
 const exampleLabels = exampleTags.map((attrs) => attrs.match(/data-es="([^"]+)"/)?.[1]);
 assert.deepEqual(exampleLabels, APPROVED_EXAMPLES, 'Approved 14 capability examples');
+const exampleEnLabels = exampleTags.map((attrs) => attrs.match(/data-en="([^"]+)"/)?.[1]);
+assert(exampleEnLabels.every((text) => typeof text === 'string' && text.length > 0), 'Every capability example has an EN translation');
+
+// Capabilities orbit markup, icon paths and caption semantics.
+const capabilitiesBlock = html.match(/<div class="chapter" id="capacidades"[\s\S]*?<\/section>/)?.[0] ?? '';
+assert(capabilitiesBlock.includes('<article class="cap-copy">'), 'Capabilities copy is grouped in an article');
+assert(capabilitiesBlock.includes('<figure class="network orbit-figure">'), 'Capabilities figure wraps the orbit');
+assert(!capabilitiesBlock.includes('class="sculpture"'), 'Old capabilities sculpture hub removed');
+assert(html.includes('Una página web puede recibir reservas. Un sistema puede generar cotizaciones automáticamente. Un asistente puede responder consultas utilizando la información de tu negocio.'), 'Capabilities first paragraph kept');
+assert(html.includes('Construimos e integramos las funcionalidades que necesitas.'), 'Capabilities second paragraph kept');
+const figureBlock = html.match(/<figure class="network orbit-figure">([\s\S]*?)<\/figure>/)?.[1] ?? '';
+assert(figureBlock.includes('<div id="orbit" class="orbit">'), 'Orbit container inside figure');
+assert(figureBlock.includes('<svg id="wires" viewBox="-300 -300 600 600" aria-hidden="true"></svg>'), 'Orbit wires SVG present');
+assert(figureBlock.includes('<figcaption><div class="examples" aria-live="polite">'), 'Capabilities examples rendered as figure caption');
+assert(figureBlock.includes('<svg class="orbit-fallback"'), 'Static orbit fallback mark present');
+const orbitBlock = figureBlock.match(/<div id="orbit" class="orbit">([\s\S]*?)<\/div>/)?.[1] ?? '';
+const orbitNodes = [...orbitBlock.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+assert.equal(orbitNodes.length, 14, '14 orbit icon nodes');
+orbitNodes.forEach((match, index) => {
+  const attrs = match[1];
+  const body = match[2];
+  assert(/class="orbit-node"/.test(attrs), `Orbit node ${index} class`);
+  assert(/aria-hidden="true"/.test(attrs), `Orbit node ${index} hidden from duplicate accessibility`);
+  assert(/tabindex="-1"/.test(attrs), `Orbit node ${index} non-tab-stop`);
+  const pathMatch = body.match(/<path\b[^>]*\bd="([^"]+)"/);
+  assert(pathMatch, `Orbit node ${index} has an icon path`);
+  assert.equal(pathMatch[1], APPROVED_ORBIT_PATHS[index], `Orbit node ${index} design icon path`);
+});
+const siteCssOrbit = await readFile(path.join(landingSrc, 'siete.css'), 'utf8');
+assert(/#orbit\{[^}]*position:relative[^}]*width:min\(100%,68vh,650px\)[^}]*aspect-ratio:1/.test(siteCssOrbit), 'Orbit square layout CSS');
+assert(/#orbit canvas,#wires\{[^}]*position:absolute[^}]*pointer-events:none/.test(siteCssOrbit), 'Orbit canvas and wires overlay CSS');
+assert(/#orbit \.orbit-node\{[^}]*position:absolute[^}]*left:50%[^}]*top:50%/.test(siteCssOrbit), 'Orbit node button CSS');
+assert(/#orbit\.has-webgl \.orbit-fallback\{display:none\}/.test(siteCssOrbit), 'Fallback hidden when WebGL is ready');
+assert(/@media\(max-width:800px\)\{[\s\S]*\.sequence \.abilities #orbit\{[^}]*svh/.test(siteCssOrbit), 'Compact mobile orbit CSS');
+const orbitaSource = await readFile(path.join(landingSrc, 'orbita-3d.js'), 'utf8');
+const logoSrc = await readFile(path.join(landingSrc, 'logo-3d.js'), 'utf8');
+assert(/import\s*\{\s*createOrbit\s*\}\s*from\s*'\.\/orbita-3d\.js'/.test(logoSrc), 'logo-3d imports orbita-3d');
+assert(orbitaSource.includes('export function createOrbit'), 'orbita-3d exports createOrbit');
+assert(orbitaSource.includes('M15 117 C-5 104') && orbitaSource.includes('TubeGeometry') && orbitaSource.includes('CatmullRomCurve3'), 'Orbita builds the extruded logo and tube icons');
+assert(orbitaSource.includes("addEventListener('feature'") && orbitaSource.includes('button.click()'), 'Orbita consumes feature events and routes node clicks through choices');
+assert(logoBundle.includes('createOrbit') && logoBundle.includes('M15 117 C-5 104') && logoBundle.includes('is-fallback'), 'Logo bundle includes the orbit module');
 
 assert.equal((html.match(/\bdata-offer="/g) ?? []).length, 3, 'Three service offers');
 assert.equal((html.match(/<details>/g) ?? []).length, 7, 'Seven FAQ details');
@@ -1947,6 +2005,22 @@ function activate(button, keyName = 'Enter') {
   features = env.dispatched.document.filter((event) => event.type === 'feature');
   assert.equal(features.at(-1).detail, 11, 'Keyboard Space emits feature detail=11');
 
+  // Hover and focus use the same selection source as click and keyboard.
+  fireEl(env.choices[3], 'focus', {type: 'focus'});
+  assert.equal(env.choices[3].attributes['aria-pressed'], 'true', 'Focus selects choice 3');
+  env.examples.forEach((item, index) => {
+    assert.equal(item.hidden, index !== 3, `Focus example ${index} visibility`);
+  });
+  fireEl(env.choices[7], 'pointerenter', {type: 'pointerenter', pointerType: 'mouse'});
+  assert.equal(env.choices[7].attributes['aria-pressed'], 'true', 'Mouse hover selects choice 7');
+  features = env.dispatched.document.filter((event) => event.type === 'feature');
+  assert.equal(features.at(-1).detail, 7, 'Mouse hover emits feature detail=7');
+  const hoverFeatureCount = features.length;
+  fireEl(env.choices[8], 'pointerenter', {type: 'pointerenter', pointerType: 'touch'});
+  assert.equal(env.choices[7].attributes['aria-pressed'], 'true', 'Touch hover does not select');
+  fireEl(env.choices[7], 'focus', {type: 'focus'});
+  assert.equal(env.dispatched.document.filter((event) => event.type === 'feature').length, hoverFeatureCount, 'Touch hover and same focus emit no duplicate feature');
+
   // Initial sequence-mode offers and methods.
   assert.equal(env.offers[0].inert, false);
   assert.equal(env.offers[1].inert, true);
@@ -2024,6 +2098,138 @@ function activate(button, keyName = 'Enter') {
   const layoutAfter = env.dispatched.document.filter((event) => event.type === 'hc-layout-change').length;
   assert.equal(layoutAfter, layoutBefore + 1, 'FAQ toggle dispatches hc-layout-change');
   pass('siete.js choices, snapshot offers/methods, preselect, intent and FAQ');
+}
+
+// --- orbita-3d runtime (fallback without WebGL) -----------------------------
+{
+  const {createOrbit} = await import(pathToFileURL(path.join(landingSrc, 'orbita-3d.js')).href);
+  function createOrbitEnv(opts = {}) {
+    const docEvents = {};
+    const choiceClicks = Array(14).fill(0);
+    const nodes = APPROVED_ORBIT_PATHS.map((pathText, index) => {
+      const path = {getAttribute: (name) => (name === 'd' ? pathText : null)};
+      const svg = {style: {}};
+      const node = makeEl('BUTTON', {i: String(index)});
+      node.classList = makeClassList();
+      node.querySelector = (sel) => (sel === 'svg path' ? path : sel === 'svg' ? svg : null);
+      node.style = {};
+      return {node, svg};
+    });
+    const wires = {innerHTML: ''};
+    const orbit = makeEl('DIV');
+    orbit.classList = makeClassList();
+    orbit.querySelector = (sel) => (sel === '#wires' ? wires : null);
+    orbit.querySelectorAll = (sel) => (sel === '.orbit-node' ? nodes.map((entry) => entry.node) : []);
+    orbit.getBoundingClientRect = () => (opts.offscreen
+      ? {top: -600, bottom: -300, left: 0, width: 300, height: 300}
+      : {top: 100, bottom: 400, left: 0, width: 300, height: 300});
+    orbit.matches = () => false;
+    nodes.forEach((entry) => { entry.node.parentNode = orbit; });
+    const choices = Array.from({length: 14}, (_, index) => {
+      const button = makeEl('BUTTON');
+      button.attributes.type = 'button';
+      button.attributes['aria-pressed'] = index === 0 ? 'true' : 'false';
+      button.classList = makeClassList();
+      button.click = () => {
+        choiceClicks[index] += 1;
+        choices.forEach((item, itemIndex) => item.setAttribute('aria-pressed', itemIndex === index ? 'true' : 'false'));
+        doc.dispatchEvent({type: 'feature', detail: index});
+      };
+      return button;
+    });
+    const pause = makeEl('BUTTON');
+    pause.attributes['aria-pressed'] = 'false';
+    const reduce = {matches: Boolean(opts.reduced), addEventListener() {}};
+    let rafCalls = 0;
+    let rafCallback = null;
+    let cancels = 0;
+    const doc = {
+      body: {classList: makeClassList(opts.noWebgl ? ['no-webgl'] : [])},
+      hidden: false,
+      querySelector(sel) {
+        return {'#orbit': orbit, '#pause': pause, '#wires': wires}[sel] ?? null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '.orbit-node') return nodes.map((entry) => entry.node);
+        if (sel === '.choices button') return choices;
+        return [];
+      },
+      addEventListener(type, fn) {(docEvents[type] ??= []).push(fn);},
+      dispatchEvent(event) {
+        for (const fn of docEvents[event.type] ?? []) fn(event);
+        return true;
+      },
+      createElementNS: () => makeEl('PATH'),
+    };
+    const win = {
+      innerHeight: 800,
+      performance: {now: () => 1000},
+      matchMedia: () => reduce,
+      addEventListener() {},
+      requestAnimationFrame(fn) {
+        rafCalls += 1;
+        rafCallback = fn;
+        return rafCalls;
+      },
+      cancelAnimationFrame() { cancels += 1; },
+      Event: class { constructor(type) { this.type = type; } },
+    };
+    const THREE = {WebGLRenderer: class { constructor() { throw new Error('no webgl'); } }};
+    return {
+      doc, win, THREE, orbit, wires, nodes, choices, choiceClicks, reduce,
+      rafCalls: () => rafCalls,
+      cancels: () => cancels,
+      runFrame: (now) => { if (rafCallback) rafCallback(now); },
+    };
+  }
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    {
+      const env = createOrbitEnv({reduced: true});
+      const controller = createOrbit({THREE: env.THREE, document: env.doc, window: env.win});
+      assert(controller, 'createOrbit returns controller');
+      assert.equal(env.orbit.classList.contains('is-fallback'), true, 'WebGL failure marks orbit fallback');
+      assert.equal(env.rafCalls(), 0, 'Reduced motion uses no animation loop');
+      assert(env.wires.innerHTML.includes('<path'), 'Fallback draws static wires');
+      assert(env.nodes[0].node.style.transform.includes('translate'), 'Nodes get orbit transforms');
+      assert.equal(env.nodes[0].node.dataset.active, 'true', 'Initial active orbit node');
+      assert.equal(env.nodes[1].node.dataset.active, 'false', 'Inactive orbit node');
+      env.doc.dispatchEvent({type: 'feature', detail: 5});
+      assert.equal(env.nodes[5].node.dataset.active, 'true', 'Feature event highlights orbit node');
+      assert.equal(env.nodes[0].node.dataset.active, 'false', 'Previous orbit node inactive');
+      env.nodes[9].node.dispatchEvent({type: 'click'});
+      assert.equal(env.choiceClicks[9], 1, 'Orbit node click triggers matching choice click');
+      assert.equal(env.nodes[9].node.dataset.active, 'true', 'Choice click routes back through feature event');
+      env.nodes[3].node.dispatchEvent({type: 'pointerenter', pointerType: 'mouse'});
+      assert.equal(env.choiceClicks[3], 1, 'Orbit node mouse hover triggers matching choice click');
+      assert.equal(env.nodes[3].node.dataset.active, 'true', 'Hover updates active node through feature');
+      const beforeTouch = env.choiceClicks[7];
+      env.nodes[7].node.dispatchEvent({type: 'pointerenter', pointerType: 'touch'});
+      assert.equal(env.choiceClicks[7], beforeTouch, 'Touch hover does not trigger orbit selection');
+    }
+    {
+      const env = createOrbitEnv({offscreen: true});
+      createOrbit({THREE: env.THREE, document: env.doc, window: env.win});
+      assert.equal(env.rafCalls(), 0, 'Offscreen orbit never requests animation frames');
+      assert.equal(env.wires.innerHTML, '', 'Offscreen orbit does not render wires');
+      env.doc.dispatchEvent({type: 'feature', detail: 4});
+      assert.equal(env.wires.innerHTML, '', 'Offscreen selection does not render');
+    }
+    {
+      const env = createOrbitEnv({});
+      const controller = createOrbit({THREE: env.THREE, document: env.doc, window: env.win});
+      assert.equal(env.rafCalls(), 1, 'Visible orbit starts animation loop');
+      controller.setPaused(true);
+      assert(env.cancels() >= 1, 'Pause cancels orbit animation loop');
+      assert(env.wires.innerHTML.includes('<path'), 'Pause draws a static orbit frame');
+      controller.setPaused(false);
+      assert(env.rafCalls() >= 2, 'Resume restarts orbit animation loop');
+    }
+  } finally {
+    console.warn = warn;
+  }
+  pass('orbita-3d fallback, selection routing, reduced motion, offscreen and pause');
 }
 
 // --- stack.js runtime -------------------------------------------------------

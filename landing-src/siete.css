@@ -234,3 +234,65 @@ form option{background:#101412}
 .hc-enter .copy.first>:nth-child(4){transition-delay:.66s}
 .hc-enter .copy.first>:nth-child(5){transition-delay:.78s}
 @media(prefers-reduced-motion:reduce){.hc-boot .visual canvas,.hc-boot .visual .glow,.hc-boot .copy.first>*{opacity:1;translate:none}}
+
+/* Capabilities orbit: 3D logo, orbiting capability icons, wires and caption. */
+.page-section.feature.abilities{grid-template-columns:48% 48%;column-gap:4%;align-content:start}
+.cap-copy{display:contents}
+.abilities .intro{grid-column:1;grid-row:2;margin:2.6vh 0 1vh;min-width:0}
+.abilities .options{grid-column:1;grid-row:3;align-self:start;min-width:0}
+.abilities .network{grid-column:2;grid-row:2/4;align-self:center;margin:0;min-width:0}
+.orbit-figure{margin:0;text-align:center;min-width:0}
+#orbit{position:relative;width:min(100%,68vh,650px);aspect-ratio:1;margin:auto;isolation:isolate}
+#orbit canvas,#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#orbit canvas{z-index:2}
+#wires{z-index:0}
+#orbit .orbit-fallback{position:absolute;inset:37%;width:26%;height:auto;pointer-events:none;z-index:1;display:block}
+#orbit.has-webgl .orbit-fallback{display:none}
+#orbit .orbit-node{position:absolute;left:50%;top:50%;width:10%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;color:#e8e3cc;will-change:transform;background:none;border:0;padding:0;cursor:pointer;z-index:1}
+#orbit .orbit-node svg{width:46%;height:auto;overflow:visible;transition:filter .4s,color .4s,scale .4s}
+#orbit .orbit-node:is(:hover,[data-active=true]) svg{color:#b2ffcf;filter:drop-shadow(0 0 6px #68efa983);scale:1.13}
+#orbit.has-webgl .orbit-node svg{visibility:hidden}
+#orbit .orbit-node:focus-visible{outline:1px solid #aaf2c6;outline-offset:2px}
+.abilities figcaption{max-width:36ch;margin:auto;min-height:3.3em;text-wrap:balance;font-size:16px;color:#aaf2c6}
+.abilities .examples{min-height:3.3em;max-width:36ch;margin:0 auto;text-align:center}
+.abilities .examples p{color:#aaf2c6;font-size:16px;line-height:1.45;margin:0}
+.abilities .choices{grid-template-columns:1fr 1fr;column-gap:5%;margin-top:12px}
+.abilities .choices button{position:relative;border-top:1px solid #f0ede236;text-align:left;font-size:clamp(13px,1.13vw,18px);font-weight:400;padding:12px 0;color:var(--ivory)}
+.abilities .choices button:after{content:'';position:absolute;top:-1px;left:0;width:0;height:1px;background:#a4e9be;transition:width .6s}
+.abilities .choices button[aria-pressed=true]:after{width:100%}
+.abilities .choices button:is([aria-pressed=true],:hover){color:#aaf2c6;border-color:#f0ede236}
+.abilities .choices button[aria-pressed=true]{font-weight:400}
+body.no-webgl #orbit .orbit-fallback{display:block}
+body.no-webgl #orbit .orbit-node svg{visibility:visible}
+@media(prefers-reduced-motion:reduce){
+ #orbit .orbit-node svg,.abilities .choices button:after{transition:none}
+}
+@media(max-width:800px){
+ .page-section.feature.abilities{display:flex;flex-direction:column;align-items:stretch}
+ .abilities .cap-copy{display:contents}
+ .abilities .section-label{order:0}
+ .abilities .intro{order:1;grid-column:auto;grid-row:auto;align-self:stretch;margin:1.2vh 0 0}
+ .abilities .network{order:2;grid-column:auto;grid-row:auto;align-self:stretch;width:100%;margin:1vh 0 0}
+ .abilities .options{order:3;grid-column:auto;grid-row:auto;align-self:stretch;margin-top:1vh}
+ .abilities #orbit{width:min(100%,460px)}
+ .abilities figcaption{font-size:15px;min-height:3.1em}
+ .abilities .examples{min-height:3.1em}
+ .abilities .examples p{font-size:15px;margin:0}
+ .abilities .choices{margin-top:7px;column-gap:12px}
+ .abilities .choices button{font-size:12px;padding:6px 0;line-height:1.15}
+ .sequence .abilities #orbit{width:min(100%,22svh,460px)}
+ .sequence .abilities .network{margin-top:0}
+ .sequence .abilities figcaption{font-size:14px;min-height:2.8em}
+ .sequence .abilities .examples{min-height:2.8em}
+ .sequence .abilities .examples p{font-size:13px}
+ .sequence .abilities .choices button{padding:4px 0;font-size:11.5px}
+ .sequence .abilities .intro p{margin-top:6px;margin-bottom:4px}
+ .sequence .abilities .options p{margin:2px 0 4px}
+ .sequence .abilities .options .text-link{margin-top:10px}
+}
+@media(max-width:800px) and (max-height:765px){
+ .sequence .abilities #orbit{width:min(100%,14svh,420px)}
+ .sequence .abilities figcaption,.sequence .abilities .examples{font-size:11px;min-height:2.4em}
+ .sequence .abilities .examples p{font-size:11px}
+ .sequence .abilities .choices button{padding:3px 0;font-size:11px}
+}
