@@ -2,14 +2,15 @@ import {makeObjects} from './objects.js';
 import {createServices} from './services-3d.js';
 import {createModulo} from './motion-pieces.js';
 import {createStudies} from './studies.js';
+import {createOrbit} from './orbita-3d.js';
 import * as THREE from './three.module.js';
 import {SVGLoader} from './SVGLoader.js';
 import svg from './assets/handcode-symbol-color-dark.svg';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const canvas=document.querySelector('#logo'),pause=document.querySelector('#pause');
-let paused=reduce.matches,render;
+let paused=reduce.matches,render,orbit=null;
 const t=(es,en)=>typeof window!=='undefined'&&window.hcI18n?window.hcI18n.t(es,en):(document.documentElement.lang==='en'?en:es);
-function updatePause(){pause.textContent=paused?t('Reanudar','Resume'):t('Pausar','Pause');pause.setAttribute('aria-pressed',String(paused));}
+function updatePause(){pause.textContent=paused?t('Reanudar','Resume'):t('Pausar','Pause');pause.setAttribute('aria-pressed',String(paused));orbit?.setPaused(paused);}
 updatePause();pause.addEventListener('click',()=>{paused=!paused;updatePause()});reduce.addEventListener('change',e=>{paused=e.matches;updatePause()});document.addEventListener('hc-language-change',updatePause);
 try{
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setClearColor(0x101412,0);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
@@ -43,23 +44,27 @@ backgroundScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),backgroundMateri
 const first=document.querySelector('.first'),second=document.querySelector('.second');
 function resize(){width=canvas.clientWidth;height=canvas.clientHeight;renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();render?.()}
 // One camera keeps the material and reflections consistent across chapters.
-const slots=[...document.querySelectorAll('.sculpture,.stack-track')];
-const chapters=slots.map(slot=>slot.closest('section'));
-const pages=slots.map(slot=>slot.closest('.chapter'));
+// Capabilities now has its own orbit canvas, so scenes map explicitly by kind.
+const serviceSlot=document.querySelector('.services-section .sculpture');
+const capabilitiesPage=document.querySelector('#capacidades');
+const studioSlot=document.querySelector('.studio-section .sculpture');
+const stackSlot=document.querySelector('.stack-track');
+const contactSlot=document.querySelector('#contacto .sculpture');
 const {cube,studio:study,drawMark}=createStudies(scene,geometry,material,shape);
 const art=makeObjects(scene,geometry,material);
+art.hub.visible=false;
 const modulo=createModulo();scene.add(modulo.group);
 const services=createServices(cube,material,art.ivory,()=>render?.());
-let selected=0;
-document.addEventListener('feature',e=>{
-  const raw=e&&e.detail;
-  const value=Number(raw&&typeof raw==='object'?(raw.selected??raw.index??raw.value):raw);
-  if(Number.isFinite(value))selected=Math.max(0,Math.min(13,Math.round(value)));
-  art.highlight(selected,time);
-  render?.();
-});
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>THREE.MathUtils.smoothstep(x,0,1);
+const entries=[
+  {slot:serviceSlot,page:serviceSlot?.closest('.chapter'),chapter:serviceSlot?.closest('section'),object:cube,kind:0},
+  {slot:null,page:capabilitiesPage,chapter:capabilitiesPage?.querySelector('.page-section'),object:null,kind:1},
+  {slot:studioSlot,page:studioSlot?.closest('.chapter'),chapter:studioSlot?.closest('section'),object:study,kind:2},
+  {slot:stackSlot,page:stackSlot?.closest('.chapter'),chapter:stackSlot?.closest('section'),object:null,kind:3},
+  {slot:contactSlot,page:contactSlot?.closest('.chapter'),chapter:contactSlot?.closest('section'),object:logo,kind:4},
+];
+const pages=entries.map(entry=>entry.page);
 const journey=document.querySelector('.journey');
 const visibleHeight=16*Math.tan(17*Math.PI/180);
 const getSnapshot=()=>window.hcScenes&&window.hcScenes.snapshot;
@@ -115,32 +120,35 @@ render=()=>{
   if(natural){logo.visible=false;art.frame.visible=false;}
   let chapter=0;
   modulo.group.visible=false;
-  const objects=[cube,art.hub,study,null,logo];
-  slots.forEach((slot,i)=>{
-    const rect=slot.getBoundingClientRect();
-    const y=rect.top+rect.height/2;
-    const travel=(height/2-y)/height;
-    const reveal=Number(chapters[i].dataset.reveal??1);
-    const page=pages[i];
+  entries.forEach((entry,i)=>{
+    const slot=entry.slot;
+    const page=entry.page;
+    if(!page)return;
     const top=page.getBoundingClientRect().top;
     const snapChapter=snapProgressOf(page,i);
     chapter+=ease(snapChapter!==null?snapChapter/.82:(height-top)/(.82*height));
-    if(i===3)return;
+    if(entry.kind===3||entry.kind===1)return;
+    if(!slot||!entry.chapter)return;
+    const rect=slot.getBoundingClientRect();
+    const reveal=Number(entry.chapter.dataset.reveal??1);
     if(rect.bottom<0||rect.top>height||reveal===0){
-      if(i!==4)objects[i].visible=false;
+      if(entry.kind!==4&&entry.object)entry.object.visible=false;
       return;
     }
-    const object=objects[i];
+    const object=entry.object;
+    if(!object)return;
+    const y=rect.top+rect.height/2;
+    const travel=(height/2-y)/height;
     object.visible=true;
-    const entry=still?1:ease((.68-Math.abs(travel))/.42);
+    const entryFactor=still?1:ease((.68-Math.abs(travel))/.42);
     object.position.set((rect.left+rect.width/2-width/2)*unit,travel*visibleHeight,0);
-    object.scale.setScalar(Math.min(rect.width,rect.height)*unit*[.24,.23,.25,.225,.28][i]*(.52+.48*entry));
-    if(i===0||i===2){
-      const hold=chapters[i].parentElement.offsetHeight-chapters[i].offsetHeight;
+    object.scale.setScalar(Math.min(rect.width,rect.height)*unit*[.24,.23,.25,.225,.28][i]*(.52+.48*entryFactor));
+    if(entry.kind===0||entry.kind===2){
+      const hold=entry.chapter.parentElement.offsetHeight-entry.chapter.offsetHeight;
       const fallbackF=clamp(-top/Math.max(1,hold));
-      const detail=i===0?(snap&&snap.services):(snap&&snap.methods);
+      const detail=entry.kind===0?(snap&&snap.services):(snap&&snap.methods);
       const f=detail&&Number.isFinite(detail.fraction)?clamp(detail.fraction):fallbackF;
-      if(i===0){
+      if(entry.kind===0){
         const prog=still?Math.round(f*2):f*2;
         cube.scale.multiplyScalar(reveal);
         const modFade=1-ease((prog-.08)/.26);
@@ -155,17 +163,15 @@ render=()=>{
         return;
       }
       drawMark(still?.84:.13+.71*f);
-    }else if(i===1){
-      art.highlight(selected,time);
     }else{
       // Give taller forms their natural scroll before the final turn.
-      const hold=pages[i].offsetHeight-chapters[i].offsetHeight;
-      const overflow=Math.max(0,chapters[i].offsetHeight-height);
+      const hold=page.offsetHeight-entry.chapter.offsetHeight;
+      const overflow=Math.max(0,entry.chapter.offsetHeight-height);
       const rotation=still||hold<=0?0:ease((-top-overflow)/hold);
       object.rotation.set(.14,.25+rotation*2*Math.PI+(1-reveal)*1.1,0);
     }
     object.scale.multiplyScalar(reveal);
-    if(i!==2)object.rotation.z=(1-reveal)*(i===0?.85:-.55);
+    if(entry.kind!==2)object.rotation.z=(1-reveal)*(entry.kind===0?.85:-.55);
   });
   const uniforms=backgroundMaterial.uniforms;
   uniforms.chapter.value=still?Math.round(chapter):chapter;
@@ -180,10 +186,6 @@ render=()=>{
 };
 function onProgress(){
   target=readHero();
-  const snap=getSnapshot();
-  if(snap&&snap.capabilities&&Number.isFinite(snap.capabilities.selected)){
-    selected=Math.max(0,Math.min(13,Math.round(snap.capabilities.selected)));
-  }
   if(paused||reduce.matches){progress=target;render?.()}
 }
 function onScroll(){onProgress()}
@@ -206,3 +208,12 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 }catch(error){document.body.classList.add('no-webgl');if(typeof window.hcHeroReady==='function')window.hcHeroReady();console.error(error)}
+orbit=createOrbit({THREE:{
+  WebGLRenderer:THREE.WebGLRenderer,Scene:THREE.Scene,OrthographicCamera:THREE.OrthographicCamera,
+  Shape:THREE.Shape,ExtrudeGeometry:THREE.ExtrudeGeometry,Color:THREE.Color,DoubleSide:THREE.DoubleSide,
+  PlaneGeometry:THREE.PlaneGeometry,MeshBasicMaterial:THREE.MeshBasicMaterial,PMREMGenerator:THREE.PMREMGenerator,
+  Mesh:THREE.Mesh,MeshPhysicalMaterial:THREE.MeshPhysicalMaterial,MeshStandardMaterial:THREE.MeshStandardMaterial,
+  HemisphereLight:THREE.HemisphereLight,DirectionalLight:THREE.DirectionalLight,SphereGeometry:THREE.SphereGeometry,
+  Group:THREE.Group,CatmullRomCurve3:THREE.CatmullRomCurve3,TubeGeometry:THREE.TubeGeometry,Vector3:THREE.Vector3,
+}});
+if(orbit)orbit.setPaused(paused);

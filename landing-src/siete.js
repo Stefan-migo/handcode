@@ -38,6 +38,13 @@
   }
   choices.forEach((button, index) => {
     button.addEventListener('click', () => selectFeature(index, true));
+    const hoverSelect = () => {
+      if (selectedFeature !== index) selectFeature(index, true);
+    };
+    button.addEventListener('pointerenter', event => {
+      if (event && event.pointerType === 'mouse') hoverSelect();
+    });
+    button.addEventListener('focus', hoverSelect);
   });
   if (choices.length) selectFeature(0, false);
 
