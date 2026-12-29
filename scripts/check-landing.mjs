@@ -342,7 +342,7 @@ for (const [, label] of html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) {
 
 for (const text of [
   'HandCode. Estudio independiente de software a medida. Diseñamos, construimos y acompañamos productos digitales.',
-  'HandCode — Ideas que toman forma',
+  'HandCode · Ideas que toman forma',
   'Ir al contenido',
   'Servicios',
   'Método',
@@ -474,7 +474,7 @@ function fakeEl(tagName, dataset = {}, attributes = {}) {
 }
 async function runI18n(stored) {
   const text = fakeEl('H1', {es: 'Ideas que<br>toman forma.', en: 'Ideas<br>taking shape.'});
-  const title = fakeEl('TITLE', {es: 'HandCode — Ideas que toman forma', en: 'HandCode — Ideas taking shape'});
+  const title = fakeEl('TITLE', {es: 'HandCode · Ideas que toman forma', en: 'HandCode · Ideas taking shape'});
   const meta = fakeEl('META', {es: 'desc es', en: 'desc en'});
   const aria = fakeEl('NAV', {}, {'aria-label': 'Principal'});
   const ariaDataset = {esAria: 'Principal', enAria: 'Main'};
@@ -509,7 +509,7 @@ async function runI18n(stored) {
   const r = await runI18n();
   assert.equal(r.document.documentElement.lang, 'es');
   assert.equal(r.text.innerHTML, 'Ideas que<br>toman forma.');
-  assert.equal(r.title.textContent, 'HandCode — Ideas que toman forma');
+  assert.equal(r.title.textContent, 'HandCode · Ideas que toman forma');
   assert.equal(r.meta.attributes.content, 'desc es');
   assert.equal(r.aria.attributes['aria-label'], 'Principal');
   assert.equal(r.langEs.attributes['aria-pressed'], 'true');
@@ -520,7 +520,7 @@ async function runI18n(stored) {
   r.window.hcI18n.setLanguage('en');
   assert.equal(r.document.documentElement.lang, 'en');
   assert.equal(r.text.innerHTML, 'Ideas<br>taking shape.');
-  assert.equal(r.title.textContent, 'HandCode — Ideas taking shape');
+  assert.equal(r.title.textContent, 'HandCode · Ideas taking shape');
   assert.equal(r.meta.attributes.content, 'desc en');
   assert.equal(r.aria.attributes['aria-label'], 'Main');
   assert.equal(r.langEn.attributes['aria-pressed'], 'true');
