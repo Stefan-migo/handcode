@@ -38,9 +38,9 @@ section a{display:inline-block;pointer-events:auto;border-bottom:1px solid;margi
 [data-mode="1"][data-ch="0"] section,[data-ch="3"] section{left:59%;width:36%}
 [data-ch="1"] section{width:38%;left:31%;text-align:center}
 [data-ch="1"] p,[data-ch="4"] p{margin:auto}
-[data-ch="2"] section{left:6%;top:16%;width:88%;transform:none;display:grid;grid-template-columns:55% 40%;justify-content:space-between;align-items:center}
+[data-ch="2"] section{left:6%;top:16%;width:88%;transform:none;display:grid;grid-template-columns:27% 27%;justify-content:space-between;align-items:center}
 [data-ch="2"] small{grid-column:1/-1}
-[data-ch="2"] h1{font-size:min(4.8vw,8vh)}
+[data-ch="2"] h1{font-size:min(4.2vw,7.5vh)}
 [data-ch="2"] span,[data-ch="4"] span{display:inline-block;margin-right:.12em}
 [data-ch="4"] section{left:7%;width:86%;text-align:center;top:62%;transform:none}
 [data-ch="4"] h1{font-size:min(5.8vw,8vh);margin:.09em 0 .15em}
@@ -59,9 +59,9 @@ footer>button{font-size:22px}#prev{margin-left:auto}#pause{position:absolute;rig
 #scrub::-webkit-slider-thumb{appearance:none;width:5px;height:25px;border-radius:5px;background:var(--accent);box-shadow:0 0 0 3px var(--bg)}
 @media(max-width:820px),(max-aspect-ratio:1/1){
 header{top:2.3svh}.brand{font-size:16px}.brand img{width:21px}#cliente{display:none}nav{position:static;transform:none}nav button{padding:7px 11px;font-size:13px}
-body[data-mode][data-ch] section{display:block;top:55%;left:6%;width:88%;transform:none;text-align:left}
-body[data-mode][data-ch] h1{font-size:min(10.6vw,5.9svh);margin:.17em 0 .23em}
-body[data-mode][data-ch] p{font-size:clamp(14px,2svh,21px);margin:0;max-width:48ch}
+body[data-mode][data-ch] section{display:block;top:49%;left:6%;width:88%;transform:none;text-align:left}
+body[data-mode][data-ch] h1{font-size:min(9.6vw,5.2svh);margin:.15em 0 .2em}
+body[data-mode][data-ch] p{font-size:clamp(12.5px,1.8svh,20px);line-height:1.36;margin:0;max-width:48ch}
 body[data-ch] h1 span{display:inline-block;margin-right:.13em}
 body[data-mode][data-ch="2"] section{top:12%}
 body[data-mode][data-ch="1"] section{text-align:center}
