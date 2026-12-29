@@ -11,10 +11,11 @@ Aplicar el scroll-telling de las historias de proyecto a las tres páginas de se
 
 ## Tasks
 
-- T1 (S1–S3) `scripts/check-landing.mjs`: asserts estáticos y de runtime del controlador de servicios (capítulos, HUD, transición de rueda/teclado, pausa, movimiento reducido, cola) — commit `pendiente`.
-- T2 (S1–S4) `landing-src/servicios/servicios-escenas.js`, `servicios.css`, y las tres `index.html` — commit `pendiente`.
-- T3 (S2–S4) README + verificación visual y build/tests — commit `pendiente`.
+- T1 (S1–S3) `scripts/check-landing.mjs`: asserts estáticos y de runtime del controlador de servicios (capítulos, HUD, transición de rueda/teclado, pausa, movimiento reducido, cola) — commit `1fb7927`.
+- T2 (S1–S4) `landing-src/servicios/servicios-escenas.js`, `servicios.css`, y las tres `index.html` — commit `1fb7927`.
+- T3 (S2–S4) README + verificación visual y build/tests — commit `1fb7927`.
 
 ## Log
 
 - L1 (pedido original): «ahora necesito que apliquemos el estilo de scrolling telling a estas paginas: /servicios/software/ /servicios/web/ /servicios/ia/».
+- L2 (entrega): un solo slice `1fb7927` (controlador + CSS + páginas + checks + README + `dist/`); se entrega entero porque el controlador y las páginas que lo cargan no funcionan por separado.
