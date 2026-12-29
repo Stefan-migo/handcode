@@ -412,12 +412,16 @@ for (const file of cssLinks) await checkCssRefs(path.join(dist, file));
 const SERVICE_PAGES = {
   web: {
     offerings: ['Landing page', 'Web profesional', 'Web autoadministrable', 'Desarrollo personalizado'],
+    chapters: 7,
+    aside: true,
   },
   software: {
     offerings: ['Herramientas internas', 'Aplicaciones y plataformas', 'Integración de sistemas'],
+    chapters: 5,
   },
   ia: {
     offerings: ['Asistentes inteligentes', 'Agentes de IA', 'Automatización de procesos'],
+    chapters: 5,
   },
 };
 for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
@@ -428,6 +432,7 @@ for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
   assertBilingualTags(page, route);
   assert(page.includes('href="../servicios.css"'), `${key}: references servicios.css`);
   assert(page.includes('src="../../landing-i18n.js"'), `${key}: references landing-i18n.js`);
+  assert(page.includes('src="../servicios-escenas.js"'), `${key}: references servicios-escenas.js`);
 
   const backHref = `../../index.html?servicio=${key}#contacto`;
   assert(page.includes(`href="${backHref}"`), `${key}: back CTA`);
@@ -438,6 +443,17 @@ for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
   assert.equal(articles.length, spec.offerings.length, `${key}: offering count`);
   const offeringLabels = articles.map((article) => article.match(/<h2\b[^>]*data-es="([^"]+)"/)?.[1]);
   assert.deepEqual(offeringLabels, spec.offerings, `${key}: offerings`);
+
+  // Scroll-telling: one chapter per screen (hero, each offering, aside, closing) and a fixed HUD.
+  const mainHtml = page.match(/<main>([\s\S]*?)<\/main>/)?.[1] ?? '';
+  const chapterTags = [...mainHtml.matchAll(/<(section|article|aside)\b/g)].map((m) => m[1]);
+  const expectedTags = ['section', ...spec.offerings.map(() => 'article'), ...(spec.aside ? ['aside'] : []), 'section'];
+  assert.deepEqual(chapterTags, expectedTags, `${key}: chapter order`);
+  assert.equal(chapterTags.length, spec.chapters, `${key}: chapter count`);
+  assert(/id="scrub"/.test(page), `${key}: scrub control present`);
+  assert(/<button\b[^>]*id="pause"[^>]*type="button"[^>]*aria-pressed="false"/.test(page), `${key}: pause control present`);
+  assert(!/[\u2013\u2014]/.test(page), `${key}: no en/em dash in copy`);
+  assert(!/\bdata-activo\b/.test(page), `${key}: no pre-rendered active chapter`);
 
   for (const lang of ['es', 'en']) {
     const button = page.match(new RegExp(`<button\\b[^>]*data-lang="${lang}"[^>]*>`))?.[0] ?? '';
@@ -460,6 +476,147 @@ for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
   await checkLocalRefs(page, routeDir, route);
 }
 await checkCssRefs(path.join(dist, 'servicios', 'servicios.css'));
+const servicioController = await readFile(path.join(dist, 'servicios', 'servicios-escenas.js'), 'utf8');
+assert(servicioController.includes('hcServicioEscenas'), 'service controller exposes its state');
+
+// --- Service pages scroll-telling runtime -----------------------------------
+function createServicioEnv(opts = {}) {
+  const { chapters = 5, reduced = false } = opts;
+  let now = 0;
+  const rafs = [];
+  let rafId = 0;
+  const timers = new Map();
+  let timerId = 0;
+  const docListeners = {};
+  const mkEl = (name) => {
+    const listeners = {};
+    const attrs = {};
+    return {
+      name, style: {}, dataset: {}, textContent: '', value: '0', _attrs: attrs,
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return k in attrs ? attrs[k] : null; },
+      removeAttribute(k) { delete attrs[k]; },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      dispatch(type, ev = {}) { for (const fn of listeners[type] || []) fn({ preventDefault() {}, stopPropagation() {}, ...ev }); },
+    };
+  };
+  const caps = Array.from({ length: chapters }, (_, i) => mkEl('cap' + i));
+  const pause = mkEl('pause'); pause.textContent = 'Pausar';
+  const scrub = mkEl('scrub'); scrub.value = '0';
+  const body = mkEl('body');
+  const documentElement = mkEl('html'); documentElement.lang = 'es';
+  const document = {
+    body, documentElement,
+    getElementById(id) { return id === 'pause' ? pause : id === 'scrub' ? scrub : null; },
+    querySelectorAll(sel) { return sel === 'main > *' ? caps.slice() : []; },
+    addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
+    dispatch(type, ev = {}) { for (const fn of docListeners[type] || []) fn(ev); },
+  };
+  const winListeners = {};
+  const win = {
+    innerWidth: 1280, innerHeight: 800, scrollY: 0,
+    performance: { now: () => now },
+    addEventListener(type, fn) { (winListeners[type] ||= []).push(fn); },
+    dispatch(type, ev = {}) { for (const fn of winListeners[type] || []) fn(ev); },
+    scrollTo(a, b) { this.scrollY = typeof a === 'object' && a ? a.top : b; },
+    requestAnimationFrame(fn) { rafId += 1; rafs.push({ id: rafId, fn }); return rafId; },
+    cancelAnimationFrame(id) { const at = rafs.findIndex((r) => r.id === id); if (at >= 0) rafs[at].fn = null; },
+    setTimeout(fn, ms) { timerId += 1; timers.set(timerId, { fn, at: now + ms }); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    matchMedia: () => ({ matches: reduced, addEventListener() {} }),
+  };
+  const sandbox = {
+    window: win, document, performance: win.performance,
+    requestAnimationFrame: win.requestAnimationFrame.bind(win),
+    cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+    setTimeout: win.setTimeout.bind(win), clearTimeout: win.clearTimeout.bind(win),
+    matchMedia: win.matchMedia, console,
+  };
+  new vm.Script(servicioController, { filename: 'servicios-escenas.js' }).runInNewContext(sandbox);
+  const step = (ms) => {
+    now += ms;
+    for (const entry of [...timers.entries()]) if (entry[1].at <= now) { timers.delete(entry[0]); entry[1].fn(); }
+    const due = rafs.splice(0);
+    for (const r of due) if (r.fn) r.fn(now);
+    return due.length > 0;
+  };
+  const finish = () => { for (let i = 0; i < 400 && step(120); i++); };
+  return { win, document, pause, scrub, caps, body, documentElement, state: () => sandbox.window.hcServicioEscenas.state(), step, finish };
+}
+const svc = createServicioEnv({ chapters: 5 });
+const dist0 = 800 * 1.72;
+const anchor = (n) => (n <= 0 ? 0 : dist0 * (n + 0.41));
+assert.equal(parseFloat(svc.body.style.height).toFixed(2), (dist0 * (5 - 0.24) + 800).toFixed(2), 'service body height drives the chapters');
+assert.equal(svc.state().chapters, 5, 'service chapter count');
+assert.equal(svc.state().chapter, 0, 'starts at first chapter');
+assert.equal(svc.body.dataset.ch, '0', 'body marks first chapter');
+assert.equal(svc.caps[0]._attrs['data-activo'], '', 'first chapter active');
+assert.equal(svc.pause.textContent, 'Pausar', 'pause starts as Pausar');
+
+const wheelDown = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+svc.win.dispatch('wheel', wheelDown);
+assert.equal(wheelDown.prevented, true, 'wheel gesture is captured in the chapters zone');
+assert.equal(svc.state().animating, true, 'wheel starts a tween');
+const midWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+svc.step(600);
+svc.win.dispatch('wheel', midWheel);
+assert.equal(midWheel.prevented, true, 'wheel during a tween is absorbed');
+svc.finish();
+assert(Math.abs(svc.win.scrollY - anchor(1)) < 0.5, 'tween lands on the next chapter rest');
+assert.equal(svc.body.dataset.ch, '1', 'chapter switches after the tween');
+assert.equal(svc.caps[1]._attrs['data-activo'], '', 'second chapter active');
+assert.equal(svc.caps[0]._attrs['data-activo'], undefined, 'first chapter released');
+
+const keyDown = { key: 'ArrowDown', prevented: false, defaultPrevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+svc.win.dispatch('keydown', keyDown);
+assert.equal(keyDown.prevented, true, 'ArrowDown is captured');
+assert.equal(svc.state().animating, true, 'ArrowDown starts a tween');
+svc.finish();
+assert(Math.abs(svc.win.scrollY - anchor(2)) < 0.5, 'ArrowDown lands on the following chapter');
+
+// Pause: wheel becomes native and the label flips, bilingual on language change.
+svc.pause.dispatch('click', {});
+assert.equal(svc.state().enabled, false, 'Pausar disables the controller');
+assert.equal(svc.pause.textContent, 'Animar', 'button flips to Animar');
+const nativeWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+svc.win.dispatch('wheel', nativeWheel);
+assert.equal(nativeWheel.prevented, false, 'paused zone scrolls natively');
+svc.documentElement.lang = 'en';
+svc.document.dispatch('hc-language-change', { lang: 'en' });
+assert.equal(svc.pause.textContent, 'Animate', 'paused label translates');
+svc.pause.dispatch('click', {});
+assert.equal(svc.pause.textContent, 'Pause', 'running label translates');
+assert.equal(svc.state().enabled, true, 'Animar resumes the controller');
+
+// Reduced motion: controller stays passive.
+const reducedEnv = createServicioEnv({ chapters: 5, reduced: true });
+assert.equal(reducedEnv.state().enabled, false, 'reduced motion disables the controller');
+const reducedWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+reducedEnv.win.dispatch('wheel', reducedWheel);
+assert.equal(reducedWheel.prevented, false, 'reduced motion leaves wheel native');
+
+// Touch swipe advances one chapter.
+const touchEnv = createServicioEnv({ chapters: 5 });
+touchEnv.win.dispatch('touchstart', { target: null, touches: [{ clientX: 100, clientY: 520 }] });
+const move = { prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, touches: [{ clientX: 100, clientY: 460 }] };
+touchEnv.win.dispatch('touchmove', move);
+assert.equal(move.prevented, true, 'vertical swipe is captured');
+touchEnv.win.dispatch('touchend', {});
+assert.equal(touchEnv.state().animating, true, 'swipe starts a tween');
+touchEnv.finish();
+assert(Math.abs(touchEnv.win.scrollY - anchor(1)) < 0.5, 'swipe lands on the next chapter');
+
+// Scrub jumps proportionally and the tail stays native.
+const scrubEnv = createServicioEnv({ chapters: 5 });
+scrubEnv.scrub.value = '1000';
+scrubEnv.scrub.dispatch('input', {});
+assert(Math.abs(scrubEnv.win.scrollY - dist0 * (5 - 0.24)) < 0.5, 'scrub 1000 reaches the end');
+const tailWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+scrubEnv.win.dispatch('wheel', tailWheel);
+assert.equal(tailWheel.prevented, false, 'wheel in the tail is native');
+
+pass('service pages scroll-telling controller (structure, wheel, keys, touch, scrub, pause, reduced motion)');
+
 pass('static structure, assets, copy, form and service pages');
 
 // --- i18n runtime -----------------------------------------------------------
