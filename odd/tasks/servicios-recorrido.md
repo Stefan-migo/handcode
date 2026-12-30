@@ -15,7 +15,7 @@ Página única de servicios replicando la referencia `HandCode-Motion.html` («H
 - T1 (S1, S5) `landing-src/servicios-recorrido.js` (app + 3D, bundle esbuild a `dist/servicios/servicios-recorrido.bundle.js`), `landing-src/servicios/recorrido.css`, `landing-src/servicios/index.html`; build en `scripts/build-landing.mjs`; borrar `servicios-3d.js`, `servicios-escenas.js` y `servicios.css` viejos. Commit `8d31d74`.
 - T2 (S2, S3) landing apunta a `servicios/?servicio=<key>`; stubs de redirección en `landing-src/servicios/{web,software,ia}/index.html`; tablas EN del copy y texturas; `?servicio=` selecciona el tab inicial. Commit `8d31d74`.
 - T3 (S2–S5) `scripts/check-landing.mjs` (links, redirects, página unificada, bundle, CSS, limpieza de archivos viejos), README, `odd/tasks/servicios-recorrido.md`. Commit `8d31d74`.
-- T4 verificación en navegador (desktop/móvil, tres servicios, EN, pausa, deep link), build/tests, PR, merge y deploy. Commit `pendiente` (verificación; el bundle generado va en commit aparte).
+- T4 verificación en navegador (desktop/móvil, tres servicios, EN, pausa, deep link), build/tests, PR, merge y deploy. Commit `02f9776` (verificación; el bundle generado va en ese mismo commit).
 
 ## Log
 
