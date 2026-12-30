@@ -447,7 +447,7 @@ const recorridoJs = await readFile(path.join(dist, 'servicios', 'servicios-recor
 assert(recorridoJs.includes('hcRecorrido'), 'recorrido exposes its state');
 assert(recorridoJs.includes('WebGLRenderer'), 'recorrido uses the WebGL renderer');
 for (const key of SERVICE_KEYS) assert(recorridoJs.includes(key), `recorrido ships the ${key} service`);
-for (const marker of ['Una web que|crece contigo.', 'Del proceso|al software.', 'Una tarea menos|en tu rutina.', 'Landing page', 'Herramientas internas', 'Asistentes inteligentes', 'A website that|grows with you.', 'From workflow|to software.', 'One less task|in your routine.']) {
+for (const marker of ['Una web que|crece contigo.', 'Del proceso|al software.', 'Una tarea menos|en tu rutina.', 'Landing page', 'Herramientas internas', 'Asistentes inteligentes', 'WordPress', 'Astro', 'Next.js', 'A website that|grows with you.', 'From workflow|to software.', 'One less task|in your routine.']) {
   assert(recorridoJs.includes(marker), `recorrido ships copy: ${marker}`);
 }
 const recorridoCopy = recorridoJs.match(/var COPY = \{[\s\S]*?\r?\n  \};\r?\n  var \$/)?.[0] ?? '';
