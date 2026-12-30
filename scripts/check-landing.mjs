@@ -427,6 +427,7 @@ assert(recorrido.includes('href="recorrido.css"'), 'servicios: references recorr
 assert(recorrido.includes('src="../landing-i18n.js"'), 'servicios: references landing-i18n.js');
 assert(recorrido.includes('src="servicios-recorrido.bundle.js"'), 'servicios: references the recorrido bundle');
 assert(/<figure>[\s\S]*<canvas[\s\S]*<\/figure>/.test(recorrido), 'servicios: figure holds the WebGL canvas');
+assert(recorrido.includes('href="../index.html"'), 'servicios: brand links back to the landing');
 assert(/<article[^>]*aria-live="polite"[\s\S]*<small><\/small>[\s\S]*<h1><\/h1>[\s\S]*<p><\/p>[\s\S]*class="cta"/.test(recorrido), 'servicios: scene article skeleton present');
 for (const id of ['num', 'rail', 'prev', 'next', 'pause', 'steps']) assert(new RegExp(`id="${id}"`).test(recorrido), `servicios: #${id} present`);
 for (const lang of ['es', 'en']) {
@@ -438,7 +439,8 @@ assert(!/[\u2013\u2014]/.test(recorrido), 'servicios: no en/em dash in markup co
 await checkLocalRefs(recorrido, path.join(dist, 'servicios'), recorridoRoute);
 await checkCssRefs(path.join(dist, 'servicios', 'recorrido.css'));
 const recorridoCss = await readFile(path.join(dist, 'servicios', 'recorrido.css'), 'utf8');
-for (const rule of ['scroll-snap-type:y mandatory', 'scroll-snap-align:start', 'canvas{width:100%;height:100%}', '#rail .on:after', '@media(max-width:750px)']) {
+assert(!recorridoCss.includes('small:before'), 'recorrido CSS has no dash rule before the eyebrow');
+for (const rule of ['scroll-snap-type:y mandatory', 'scroll-snap-align:start', 'canvas{width:100%;height:100%}', '#rail .on:after', '@media(max-width:750px)', 'b a{display:flex']) {
   assert(recorridoCss.includes(rule), `recorrido CSS keeps ${rule}`);
 }
 const recorridoJs = await readFile(path.join(dist, 'servicios', 'servicios-recorrido.bundle.js'), 'utf8');
