@@ -31643,7 +31643,7 @@ void main() {
           ["Una web que puedas hacer crecer.", "Desde una landing hasta un sitio que tu equipo pueda actualizar. Elige seg\xFAn lo que quieran hacer tus visitantes y la frecuencia con que cambie tu contenido."],
           ["Landing page", "Una p\xE1gina para explicar una propuesta, mostrar ejemplos y orientar a quien quiere consultar. Incluye una acci\xF3n principal y un formulario de contacto."],
           ["Web profesional", "P\xE1ginas propias para servicios, proyectos y contacto. Organizamos el contenido y preparamos la navegaci\xF3n y el SEO inicial de cada p\xE1gina."],
-          ["Web autoadministrable", "Tu equipo publica novedades, obras o productos desde un editor como Sanity. Acordamos qu\xE9 se puede modificar y ense\xF1amos a usar el panel."],
+          ["Web autoadministrable", "Tu equipo publica novedades, obras o productos sin depender de quien programa. Armamos el panel con Sanity, una plantilla de WordPress o el gestor que ya uses, sobre el stack que convenga: Next.js, Astro, React o Vite. Acordamos qu\xE9 se puede modificar y ense\xF1amos a usar el panel."],
           ["Desarrollo personalizado", "Dise\xF1amos interacciones propias, animaciones 3D o recorridos por scroll. Podemos integrar reservas, pagos, cotizadores o \xE1reas privadas."],
           ["\xBFQu\xE9 incluye el desarrollo?", "Incluimos dise\xF1o adaptable, pruebas en celular, SEO t\xE9cnico inicial y publicaci\xF3n. El presupuesto separa desarrollo, dominio, alojamiento y mantenci\xF3n."]
         ],
@@ -31693,7 +31693,7 @@ void main() {
           ["A website that can grow with you.", "From a landing page to a site your team can update. Choose based on what your visitors need to do and how often your content changes."],
           ["Landing page", "One page to explain an offer, show examples and guide anyone who wants to get in touch. It includes one main action and a contact form."],
           ["Professional website", "Dedicated pages for services, projects and contact. We organize the content and set up navigation and initial SEO for each page."],
-          ["Editable website", "Your team publishes news, works or products from an editor such as Sanity. We agree on what can be changed and show your team how to use the panel."],
+          ["Editable website", "Your team publishes news, works or products without relying on whoever codes. We build the panel with Sanity, a WordPress template or the manager you already use, on the stack that fits best: Next.js, Astro, React or Vite. We agree on what can be changed and show your team how to use the panel."],
           ["Custom development", "We design custom interactions, 3D animation and scroll experiences. We can add booking, payments, quote calculators or private areas."],
           ["What does the development include?", "It includes responsive design, mobile testing, initial technical SEO and launch. The quote separates development, domain, hosting and maintenance."]
         ],
