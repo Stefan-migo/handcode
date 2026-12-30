@@ -433,6 +433,10 @@ for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
   assert(page.includes('href="../servicios.css"'), `${key}: references servicios.css`);
   assert(page.includes('src="../../landing-i18n.js"'), `${key}: references landing-i18n.js`);
   assert(page.includes('src="../servicios-escenas.js"'), `${key}: references servicios-escenas.js`);
+  assert(new RegExp(`<body\\b[^>]*data-servicio="${key}"`).test(page), `${key}: body declares data-servicio`);
+  assert(page.includes('id="capa3d"'), `${key}: fixed 3D layer present`);
+  assert(page.includes('id="escena-3d"'), `${key}: 3D canvas present`);
+  assert(page.includes('src="../servicios-3d.bundle.js"'), `${key}: references servicios-3d.bundle.js`);
 
   const backHref = `../../index.html?servicio=${key}#contacto`;
   assert(page.includes(`href="${backHref}"`), `${key}: back CTA`);
@@ -478,6 +482,17 @@ for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
 await checkCssRefs(path.join(dist, 'servicios', 'servicios.css'));
 const servicioController = await readFile(path.join(dist, 'servicios', 'servicios-escenas.js'), 'utf8');
 assert(servicioController.includes('hcServicioEscenas'), 'service controller exposes its state');
+const servicio3d = await readFile(path.join(dist, 'servicios', 'servicios-3d.bundle.js'), 'utf8');
+assert(servicio3d.includes('hcServicio3d'), 'service 3D layer exposes its state');
+assert(servicio3d.includes('WebGLRenderer'), 'service 3D layer uses the WebGL renderer');
+for (const key of Object.keys(SERVICE_PAGES)) {
+  assert(servicio3d.includes(key), `service 3D layer builds objects for ${key}`);
+}
+const serviciosCss = await readFile(path.join(dist, 'servicios', 'servicios.css'), 'utf8');
+assert(serviciosCss.includes('#capa3d'), 'service CSS positions the 3D layer');
+assert(serviciosCss.includes('main>[data-activo]>*'), 'service CSS staggers active chapter children');
+const servicioReducedCss = serviciosCss.match(/@media\(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/)?.[1] ?? '';
+assert(servicioReducedCss.includes('transition:none'), 'service CSS resets transitions for reduced motion');
 
 // --- Service pages scroll-telling runtime -----------------------------------
 function createServicioEnv(opts = {}) {

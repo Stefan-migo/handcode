@@ -30,4 +30,11 @@ await build({
   loader: {'.svg': 'text', '.jpg': 'dataurl'},
 });
 await cp('landing-src/servicios','dist/servicios',{recursive:true});
+await build({
+  entryPoints: ['landing-src/servicios-3d.js'],
+  outfile: 'dist/servicios/servicios-3d.bundle.js',
+  bundle: true,
+  format: 'iife',
+  loader: {'.svg': 'text', '.jpg': 'dataurl'},
+});
 console.log('Built HandCode landing.');
