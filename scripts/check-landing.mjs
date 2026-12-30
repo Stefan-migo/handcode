@@ -448,7 +448,7 @@ for (const key of SERVICE_KEYS) assert(recorridoJs.includes(key), `recorrido shi
 for (const marker of ['Una web que|crece contigo.', 'Del proceso|al software.', 'Una tarea menos|en tu rutina.', 'Landing page', 'Herramientas internas', 'Asistentes inteligentes', 'A website that|grows with you.', 'From workflow|to software.', 'One less task|in your routine.']) {
   assert(recorridoJs.includes(marker), `recorrido ships copy: ${marker}`);
 }
-const recorridoCopy = recorridoJs.match(/var COPY = \{[\s\S]*?\n  \};\n  var \$/)?.[0] ?? '';
+const recorridoCopy = recorridoJs.match(/var COPY = \{[\s\S]*?\r?\n  \};\r?\n  var \$/)?.[0] ?? '';
 assert(recorridoCopy.length > 2000, 'recorrido copy tables found in the bundle');
 assert(!/[\u2013\u2014]/.test(recorridoCopy), 'recorrido copy tables have no en/em dash');
 for (const gone of ['servicios.css', 'servicios-escenas.js', 'servicios-3d.bundle.js']) {
