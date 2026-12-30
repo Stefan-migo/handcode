@@ -12,12 +12,13 @@ Página única de servicios replicando la referencia `HandCode-Motion.html` («H
 
 ## Tasks
 
-- T1 (S1, S5) `landing-src/servicios-recorrido.js` (app + 3D, bundle esbuild a `dist/servicios/servicios-recorrido.bundle.js`), `landing-src/servicios/recorrido.css`, `landing-src/servicios/index.html`; build en `scripts/build-landing.mjs`; borrar `servicios-3d.js`, `servicios-escenas.js` y `servicios.css` viejos. Commit `pendiente`.
-- T2 (S2, S3) landing apunta a `servicios/?servicio=<key>`; stubs de redirección en `landing-src/servicios/{web,software,ia}/index.html`; tablas EN del copy y texturas; `?servicio=` selecciona el tab inicial. Commit `pendiente`.
-- T3 (S2–S5) `scripts/check-landing.mjs` (links, redirects, página unificada, bundle, CSS, limpieza de archivos viejos), README, `odd/tasks/servicios-recorrido.md`. Commit `pendiente`.
-- T4 verificación en navegador (desktop/móvil, tres servicios, EN, pausa, deep link), build/tests, PR, merge y deploy. Commit `pendiente`.
+- T1 (S1, S5) `landing-src/servicios-recorrido.js` (app + 3D, bundle esbuild a `dist/servicios/servicios-recorrido.bundle.js`), `landing-src/servicios/recorrido.css`, `landing-src/servicios/index.html`; build en `scripts/build-landing.mjs`; borrar `servicios-3d.js`, `servicios-escenas.js` y `servicios.css` viejos. Commit `8d31d74`.
+- T2 (S2, S3) landing apunta a `servicios/?servicio=<key>`; stubs de redirección en `landing-src/servicios/{web,software,ia}/index.html`; tablas EN del copy y texturas; `?servicio=` selecciona el tab inicial. Commit `8d31d74`.
+- T3 (S2–S5) `scripts/check-landing.mjs` (links, redirects, página unificada, bundle, CSS, limpieza de archivos viejos), README, `odd/tasks/servicios-recorrido.md`. Commit `8d31d74`.
+- T4 verificación en navegador (desktop/móvil, tres servicios, EN, pausa, deep link), build/tests, PR, merge y deploy. Commit `pendiente` (verificación; el bundle generado va en commit aparte).
 
 ## Log
 
 - L1 (pedido): «ok vamos a implementar esta version para la seccion servicios, vamos a crear una pagina unificada con los 3 servicios explicados estilo storytelling (scroll telling). necesito que implementes exactamente este dise;o, con los dise;os 3d y sus animaciones y transiciones de la referencia entregada» — adjunto: `HandCode-Motion.html` (título «HandCode · Tres recorridos», Three.js r170 + app inline).
 - L2 (decisiones): Rutas → «Reemplaza las 3 páginas de servicio»; Idioma → «ES/EN bilingüe como el resto».
+- L3 (entrega): slice de fuentes `8d31d74` (app, CSS, HTML, redirects, build, checks, README, doc) y bundle generado en commit aparte (1.3 MB con three.js, no apto para el budget de revisión nativa). Verificado en navegador real: tabs Web/Software/IA con sus tres objetos 3D y copy, escenas con scroll-snap, riel, prev/next, flechas de teclado, CTA, pausa, ES/EN (incluidas texturas, por ejemplo AI en el chip), deep link ?servicio= y redirects; capturas desktop 1280x800 y 1900x900 y móvil 538x918.
