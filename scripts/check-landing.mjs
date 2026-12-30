@@ -408,229 +408,53 @@ async function checkCssRefs(cssPath) {
 await checkLocalRefs(html, dist, 'landing');
 for (const file of cssLinks) await checkCssRefs(path.join(dist, file));
 
-// Service pages: bilingual, ordered CTAs, real offerings and no invented prices/deadlines.
-const SERVICE_PAGES = {
-  web: {
-    offerings: ['Landing page', 'Web profesional', 'Web autoadministrable', 'Desarrollo personalizado'],
-    chapters: 7,
-    aside: true,
-  },
-  software: {
-    offerings: ['Herramientas internas', 'Aplicaciones y plataformas', 'Integración de sistemas'],
-    chapters: 5,
-  },
-  ia: {
-    offerings: ['Asistentes inteligentes', 'Agentes de IA', 'Automatización de procesos'],
-    chapters: 5,
-  },
-};
-for (const [key, spec] of Object.entries(SERVICE_PAGES)) {
-  const route = `servicios/${key}/index.html`;
-  assert(html.includes(`href="${route}"`), `Landing links to ${route}`);
-  const routeDir = path.join(dist, 'servicios', key);
-  const page = await readFile(path.join(routeDir, 'index.html'), 'utf8');
-  assertBilingualTags(page, route);
-  assert(page.includes('href="../servicios.css"'), `${key}: references servicios.css`);
-  assert(page.includes('src="../../landing-i18n.js"'), `${key}: references landing-i18n.js`);
-  assert(page.includes('src="../servicios-escenas.js"'), `${key}: references servicios-escenas.js`);
-  assert(new RegExp(`<body\\b[^>]*data-servicio="${key}"`).test(page), `${key}: body declares data-servicio`);
-  assert(page.includes('id="capa3d"'), `${key}: fixed 3D layer present`);
-  assert(page.includes('id="escena-3d"'), `${key}: 3D canvas present`);
-  assert(page.includes('src="../servicios-3d.bundle.js"'), `${key}: references servicios-3d.bundle.js`);
-
-  const backHref = `../../index.html?servicio=${key}#contacto`;
-  assert(page.includes(`href="${backHref}"`), `${key}: back CTA`);
-  const ctaHrefs = [...page.matchAll(/<a class="cta" href="([^"]+)"/g)].map((m) => m[1]);
-  assert(ctaHrefs.length >= 1 && ctaHrefs.every((href) => href === backHref), `${key}: every CTA returns with servicio=${key}`);
-
-  const articles = [...page.matchAll(/<article>([\s\S]*?)<\/article>/g)].map((m) => m[1]);
-  assert.equal(articles.length, spec.offerings.length, `${key}: offering count`);
-  const offeringLabels = articles.map((article) => article.match(/<h2\b[^>]*data-es="([^"]+)"/)?.[1]);
-  assert.deepEqual(offeringLabels, spec.offerings, `${key}: offerings`);
-
-  // Scroll-telling: one chapter per screen (hero, each offering, aside, closing) and a fixed HUD.
-  const mainHtml = page.match(/<main>([\s\S]*?)<\/main>/)?.[1] ?? '';
-  const chapterTags = [...mainHtml.matchAll(/<(section|article|aside)\b/g)].map((m) => m[1]);
-  const expectedTags = ['section', ...spec.offerings.map(() => 'article'), ...(spec.aside ? ['aside'] : []), 'section'];
-  assert.deepEqual(chapterTags, expectedTags, `${key}: chapter order`);
-  assert.equal(chapterTags.length, spec.chapters, `${key}: chapter count`);
-  assert(/id="scrub"/.test(page), `${key}: scrub control present`);
-  assert(/<button\b[^>]*id="pause"[^>]*type="button"[^>]*aria-pressed="false"/.test(page), `${key}: pause control present`);
-  assert(!/[\u2013\u2014]/.test(page), `${key}: no en/em dash in copy`);
-  assert(!/\bdata-activo\b/.test(page), `${key}: no pre-rendered active chapter`);
-
-  for (const lang of ['es', 'en']) {
-    const button = page.match(new RegExp(`<button\\b[^>]*data-lang="${lang}"[^>]*>`))?.[0] ?? '';
-    assert(button.includes('type="button"'), `${key}: ${lang} button type`);
-    assert(button.includes('aria-pressed='), `${key}: ${lang} button aria-pressed`);
-  }
-  assert(!FORBIDDEN_ARROW.test(page), `${key}: no arrow glyphs`);
-  assert(!EMOJI_OR_ARROW.test(page), `${key}: no emoji/arrows`);
-
-  const text = page
-    .replace(/<script[\s\S]*?<\/script>/g, ' ')
-    .replace(/<style[\s\S]*?<\/style>/g, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ');
-  assert(!/[$€£¥]/.test(text), `${key}: no currency signs`);
-  assert(!/\b(?:USD|CLP|EUR|MXN|ARS|COP|PEN)\b/.test(text), `${key}: no currency codes`);
-  assert(!/\b(?:semanas?|días?|mes|meses)\b/i.test(text), `${key}: no week/day/month promises`);
-  assert(!/\b(?:plazo|plazos)\b/i.test(text), `${key}: no deadline promises`);
-
-  await checkLocalRefs(page, routeDir, route);
+// Services: one unified recorrido page (reference HandCode-Motion) and redirects for the old routes.
+const SERVICE_KEYS = ['web', 'software', 'ia'];
+for (const key of SERVICE_KEYS) {
+  assert(html.includes(`href="servicios/?servicio=${key}"`), `Landing links to servicios/?servicio=${key}`);
+  const stubRoute = `servicios/${key}/index.html`;
+  const stubDir = path.join(dist, 'servicios', key);
+  const stub = await readFile(path.join(stubDir, 'index.html'), 'utf8');
+  assert(stub.includes(`../?servicio=${key}`), `${key}: redirects to the unified services page`);
+  assert(/http-equiv="refresh"/.test(stub), `${key}: meta refresh redirect`);
+  assert(/name="robots" content="noindex"/.test(stub), `${key}: redirect stub is noindex`);
+  await checkLocalRefs(stub, stubDir, stubRoute);
 }
-await checkCssRefs(path.join(dist, 'servicios', 'servicios.css'));
-const servicioController = await readFile(path.join(dist, 'servicios', 'servicios-escenas.js'), 'utf8');
-assert(servicioController.includes('hcServicioEscenas'), 'service controller exposes its state');
-const servicio3d = await readFile(path.join(dist, 'servicios', 'servicios-3d.bundle.js'), 'utf8');
-assert(servicio3d.includes('hcServicio3d'), 'service 3D layer exposes its state');
-assert(servicio3d.includes('WebGLRenderer'), 'service 3D layer uses the WebGL renderer');
-for (const key of Object.keys(SERVICE_PAGES)) {
-  assert(servicio3d.includes(key), `service 3D layer builds objects for ${key}`);
+const recorridoRoute = 'servicios/index.html';
+const recorrido = await readFile(path.join(dist, 'servicios', 'index.html'), 'utf8');
+assertBilingualTags(recorrido, recorridoRoute);
+assert(recorrido.includes('href="recorrido.css"'), 'servicios: references recorrido.css');
+assert(recorrido.includes('src="../landing-i18n.js"'), 'servicios: references landing-i18n.js');
+assert(recorrido.includes('src="servicios-recorrido.bundle.js"'), 'servicios: references the recorrido bundle');
+assert(/<figure>[\s\S]*<canvas[\s\S]*<\/figure>/.test(recorrido), 'servicios: figure holds the WebGL canvas');
+assert(/<article[^>]*aria-live="polite"[\s\S]*<small><\/small>[\s\S]*<h1><\/h1>[\s\S]*<p><\/p>[\s\S]*class="cta"/.test(recorrido), 'servicios: scene article skeleton present');
+for (const id of ['num', 'rail', 'prev', 'next', 'pause', 'steps']) assert(new RegExp(`id="${id}"`).test(recorrido), `servicios: #${id} present`);
+for (const lang of ['es', 'en']) {
+  const button = recorrido.match(new RegExp(`<button\\b[^>]*data-lang="${lang}"[^>]*>`))?.[0] ?? '';
+  assert(button.includes('type="button"'), `servicios: ${lang} button type`);
+  assert(button.includes('aria-pressed='), `servicios: ${lang} button aria-pressed`);
 }
-const serviciosCss = await readFile(path.join(dist, 'servicios', 'servicios.css'), 'utf8');
-assert(serviciosCss.includes('#capa3d'), 'service CSS positions the 3D layer');
-assert(serviciosCss.includes('main>[data-activo]>*'), 'service CSS staggers active chapter children');
-const servicioReducedCss = serviciosCss.match(/@media\(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/)?.[1] ?? '';
-assert(servicioReducedCss.includes('transition:none'), 'service CSS resets transitions for reduced motion');
-
-// --- Service pages scroll-telling runtime -----------------------------------
-function createServicioEnv(opts = {}) {
-  const { chapters = 5, reduced = false } = opts;
-  let now = 0;
-  const rafs = [];
-  let rafId = 0;
-  const timers = new Map();
-  let timerId = 0;
-  const docListeners = {};
-  const mkEl = (name) => {
-    const listeners = {};
-    const attrs = {};
-    return {
-      name, style: {}, dataset: {}, textContent: '', value: '0', _attrs: attrs,
-      setAttribute(k, v) { attrs[k] = String(v); },
-      getAttribute(k) { return k in attrs ? attrs[k] : null; },
-      removeAttribute(k) { delete attrs[k]; },
-      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
-      dispatch(type, ev = {}) { for (const fn of listeners[type] || []) fn({ preventDefault() {}, stopPropagation() {}, ...ev }); },
-    };
-  };
-  const caps = Array.from({ length: chapters }, (_, i) => mkEl('cap' + i));
-  const pause = mkEl('pause'); pause.textContent = 'Pausar';
-  const scrub = mkEl('scrub'); scrub.value = '0';
-  const body = mkEl('body');
-  const documentElement = mkEl('html'); documentElement.lang = 'es';
-  const document = {
-    body, documentElement,
-    getElementById(id) { return id === 'pause' ? pause : id === 'scrub' ? scrub : null; },
-    querySelectorAll(sel) { return sel === 'main > *' ? caps.slice() : []; },
-    addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
-    dispatch(type, ev = {}) { for (const fn of docListeners[type] || []) fn(ev); },
-  };
-  const winListeners = {};
-  const win = {
-    innerWidth: 1280, innerHeight: 800, scrollY: 0,
-    performance: { now: () => now },
-    addEventListener(type, fn) { (winListeners[type] ||= []).push(fn); },
-    dispatch(type, ev = {}) { for (const fn of winListeners[type] || []) fn(ev); },
-    scrollTo(a, b) { this.scrollY = typeof a === 'object' && a ? a.top : b; },
-    requestAnimationFrame(fn) { rafId += 1; rafs.push({ id: rafId, fn }); return rafId; },
-    cancelAnimationFrame(id) { const at = rafs.findIndex((r) => r.id === id); if (at >= 0) rafs[at].fn = null; },
-    setTimeout(fn, ms) { timerId += 1; timers.set(timerId, { fn, at: now + ms }); return timerId; },
-    clearTimeout(id) { timers.delete(id); },
-    matchMedia: () => ({ matches: reduced, addEventListener() {} }),
-  };
-  const sandbox = {
-    window: win, document, performance: win.performance,
-    requestAnimationFrame: win.requestAnimationFrame.bind(win),
-    cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
-    setTimeout: win.setTimeout.bind(win), clearTimeout: win.clearTimeout.bind(win),
-    matchMedia: win.matchMedia, console,
-  };
-  new vm.Script(servicioController, { filename: 'servicios-escenas.js' }).runInNewContext(sandbox);
-  const step = (ms) => {
-    now += ms;
-    for (const entry of [...timers.entries()]) if (entry[1].at <= now) { timers.delete(entry[0]); entry[1].fn(); }
-    const due = rafs.splice(0);
-    for (const r of due) if (r.fn) r.fn(now);
-    return due.length > 0;
-  };
-  const finish = () => { for (let i = 0; i < 400 && step(120); i++); };
-  return { win, document, pause, scrub, caps, body, documentElement, state: () => sandbox.window.hcServicioEscenas.state(), step, finish };
+assert(!/[\u2013\u2014]/.test(recorrido), 'servicios: no en/em dash in markup copy');
+await checkLocalRefs(recorrido, path.join(dist, 'servicios'), recorridoRoute);
+await checkCssRefs(path.join(dist, 'servicios', 'recorrido.css'));
+const recorridoCss = await readFile(path.join(dist, 'servicios', 'recorrido.css'), 'utf8');
+for (const rule of ['scroll-snap-type:y mandatory', 'scroll-snap-align:start', 'canvas{width:100%;height:100%}', '#rail .on:after', '@media(max-width:750px)']) {
+  assert(recorridoCss.includes(rule), `recorrido CSS keeps ${rule}`);
 }
-const svc = createServicioEnv({ chapters: 5 });
-const dist0 = 800 * 1.72;
-const anchor = (n) => (n <= 0 ? 0 : dist0 * (n + 0.41));
-assert.equal(parseFloat(svc.body.style.height).toFixed(2), (dist0 * (5 - 0.24) + 800).toFixed(2), 'service body height drives the chapters');
-assert.equal(svc.state().chapters, 5, 'service chapter count');
-assert.equal(svc.state().chapter, 0, 'starts at first chapter');
-assert.equal(svc.body.dataset.ch, '0', 'body marks first chapter');
-assert.equal(svc.caps[0]._attrs['data-activo'], '', 'first chapter active');
-assert.equal(svc.pause.textContent, 'Pausar', 'pause starts as Pausar');
-
-const wheelDown = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-svc.win.dispatch('wheel', wheelDown);
-assert.equal(wheelDown.prevented, true, 'wheel gesture is captured in the chapters zone');
-assert.equal(svc.state().animating, true, 'wheel starts a tween');
-const midWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-svc.step(600);
-svc.win.dispatch('wheel', midWheel);
-assert.equal(midWheel.prevented, true, 'wheel during a tween is absorbed');
-svc.finish();
-assert(Math.abs(svc.win.scrollY - anchor(1)) < 0.5, 'tween lands on the next chapter rest');
-assert.equal(svc.body.dataset.ch, '1', 'chapter switches after the tween');
-assert.equal(svc.caps[1]._attrs['data-activo'], '', 'second chapter active');
-assert.equal(svc.caps[0]._attrs['data-activo'], undefined, 'first chapter released');
-
-const keyDown = { key: 'ArrowDown', prevented: false, defaultPrevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-svc.win.dispatch('keydown', keyDown);
-assert.equal(keyDown.prevented, true, 'ArrowDown is captured');
-assert.equal(svc.state().animating, true, 'ArrowDown starts a tween');
-svc.finish();
-assert(Math.abs(svc.win.scrollY - anchor(2)) < 0.5, 'ArrowDown lands on the following chapter');
-
-// Pause: wheel becomes native and the label flips, bilingual on language change.
-svc.pause.dispatch('click', {});
-assert.equal(svc.state().enabled, false, 'Pausar disables the controller');
-assert.equal(svc.pause.textContent, 'Animar', 'button flips to Animar');
-const nativeWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-svc.win.dispatch('wheel', nativeWheel);
-assert.equal(nativeWheel.prevented, false, 'paused zone scrolls natively');
-svc.documentElement.lang = 'en';
-svc.document.dispatch('hc-language-change', { lang: 'en' });
-assert.equal(svc.pause.textContent, 'Animate', 'paused label translates');
-svc.pause.dispatch('click', {});
-assert.equal(svc.pause.textContent, 'Pause', 'running label translates');
-assert.equal(svc.state().enabled, true, 'Animar resumes the controller');
-
-// Reduced motion: controller stays passive.
-const reducedEnv = createServicioEnv({ chapters: 5, reduced: true });
-assert.equal(reducedEnv.state().enabled, false, 'reduced motion disables the controller');
-const reducedWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-reducedEnv.win.dispatch('wheel', reducedWheel);
-assert.equal(reducedWheel.prevented, false, 'reduced motion leaves wheel native');
-
-// Touch swipe advances one chapter.
-const touchEnv = createServicioEnv({ chapters: 5 });
-touchEnv.win.dispatch('touchstart', { target: null, touches: [{ clientX: 100, clientY: 520 }] });
-const move = { prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, touches: [{ clientX: 100, clientY: 460 }] };
-touchEnv.win.dispatch('touchmove', move);
-assert.equal(move.prevented, true, 'vertical swipe is captured');
-touchEnv.win.dispatch('touchend', {});
-assert.equal(touchEnv.state().animating, true, 'swipe starts a tween');
-touchEnv.finish();
-assert(Math.abs(touchEnv.win.scrollY - anchor(1)) < 0.5, 'swipe lands on the next chapter');
-
-// Scrub jumps proportionally and the tail stays native.
-const scrubEnv = createServicioEnv({ chapters: 5 });
-scrubEnv.scrub.value = '1000';
-scrubEnv.scrub.dispatch('input', {});
-assert(Math.abs(scrubEnv.win.scrollY - dist0 * (5 - 0.24)) < 0.5, 'scrub 1000 reaches the end');
-const tailWheel = { deltaY: 120, ctrlKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
-scrubEnv.win.dispatch('wheel', tailWheel);
-assert.equal(tailWheel.prevented, false, 'wheel in the tail is native');
-
-pass('service pages scroll-telling controller (structure, wheel, keys, touch, scrub, pause, reduced motion)');
+const recorridoJs = await readFile(path.join(dist, 'servicios', 'servicios-recorrido.bundle.js'), 'utf8');
+assert(recorridoJs.includes('hcRecorrido'), 'recorrido exposes its state');
+assert(recorridoJs.includes('WebGLRenderer'), 'recorrido uses the WebGL renderer');
+for (const key of SERVICE_KEYS) assert(recorridoJs.includes(key), `recorrido ships the ${key} service`);
+for (const marker of ['Una web que|crece contigo.', 'Del proceso|al software.', 'Una tarea menos|en tu rutina.', 'Landing page', 'Herramientas internas', 'Asistentes inteligentes', 'A website that|grows with you.', 'From workflow|to software.', 'One less task|in your routine.']) {
+  assert(recorridoJs.includes(marker), `recorrido ships copy: ${marker}`);
+}
+const recorridoCopy = recorridoJs.match(/var COPY = \{[\s\S]*?\n  \};\n  var \$/)?.[0] ?? '';
+assert(recorridoCopy.length > 2000, 'recorrido copy tables found in the bundle');
+assert(!/[\u2013\u2014]/.test(recorridoCopy), 'recorrido copy tables have no en/em dash');
+for (const gone of ['servicios.css', 'servicios-escenas.js', 'servicios-3d.bundle.js']) {
+  await assert.rejects(access(path.join(dist, 'servicios', gone)), `old service asset removed: ${gone}`);
+}
+pass('unified services recorrido page (redirects, bundle, 3D layer, CSS)');
 
 pass('static structure, assets, copy, form and service pages');
 
